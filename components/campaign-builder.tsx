@@ -242,9 +242,12 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
         if (!payload.success) return;
         const next: AccountOption[] = payload.data.instagramAccounts ?? [];
         setAccounts(next);
-        setSelectedAccountId(
-          (prev) => prev || payload.data.selectedInstagramAccountId || next[0]?.id || ""
-        );
+        setSelectedAccountId((prev) => {
+          if (prev && next.some((account) => account.id === prev)) return prev;
+          const preferred = payload.data.selectedInstagramAccountId;
+          if (preferred && next.some((account) => account.id === preferred)) return preferred;
+          return next[0]?.id ?? "";
+        });
       })
       .catch(() => setAccounts([]));
   }, []);

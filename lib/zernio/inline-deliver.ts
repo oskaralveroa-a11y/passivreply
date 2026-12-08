@@ -6,6 +6,7 @@ import {
   sendDirectMessage,
   sendPrivateReply,
 } from "@/lib/instagram/provider";
+import { isLinkedZernioAccount } from "@/lib/instagram-accounts";
 import { hourlyDmCap, sendsBlocked } from "@/lib/processing-mode";
 import { loadSendBlock, resolveMatchMode } from "@/lib/send-policy";
 import { matchKeywords } from "@/lib/utils/keyword-matcher";
@@ -162,6 +163,7 @@ export async function deliverCommentInline(input: {
     ],
   });
   for (const automation of automations) {
+    if (!isLinkedZernioAccount(automation.instagramAccount)) continue;
     const match = matchCommentAutomation(automation, {
       text: input.commentText,
       mediaId: input.mediaId,
@@ -191,6 +193,7 @@ export async function deliverMessageInline(input: {
 }): Promise<void> {
   const automations = await automationsForAccount(input.instagramId, { dmTriggerEnabled: true });
   for (const automation of automations) {
+    if (!isLinkedZernioAccount(automation.instagramAccount)) continue;
     const match = matchCommentAutomation(automation, { text: input.messageText });
     if (!match.matched) continue;
     await deliverOne({
@@ -325,6 +328,7 @@ export async function simulateComment(input: {
     orderBy: { createdAt: "asc" },
   })) as AutomationRow[];
   for (const automation of automations) {
+    if (!isLinkedZernioAccount(automation.instagramAccount)) continue;
     const scoped = matchCommentAutomation(automation, { text: input.text });
     if (!scoped.matched) continue;
     const dmText = automation.dmMessage.trim();

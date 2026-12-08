@@ -17,6 +17,7 @@ vi.mock("@/lib/db/client", () => ({
 import {
   canConnectInstagramAccount,
   getWorkspaceInstagramAccount,
+  linkedAccountWhere,
 } from "../lib/instagram-accounts";
 import {
   buildInvitationUrl,
@@ -25,6 +26,7 @@ import {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  delete process.env.INSTAGRAM_PROVIDER;
 });
 
 describe("agency workspace helpers", () => {
@@ -79,6 +81,25 @@ describe("agency workspace helpers", () => {
     await getWorkspaceInstagramAccount("workspace_123", "all");
     expect(mockPrisma.instagramAccount.findFirst).toHaveBeenLastCalledWith({
       where: { workspaceId: "workspace_123" },
+      orderBy: { connectedAt: "desc" },
+    });
+  });
+
+  it("offers only Zernio accounts linked to the workspace", async () => {
+    process.env.INSTAGRAM_PROVIDER = "zernio";
+    mockPrisma.instagramAccount.findFirst.mockResolvedValue({ id: "linked" });
+    expect(linkedAccountWhere("workspace_123")).toEqual({
+      workspaceId: "workspace_123",
+      provider: "ZERNIO",
+      zernioAccountId: { not: null },
+    });
+    await getWorkspaceInstagramAccount("workspace_123");
+    expect(mockPrisma.instagramAccount.findFirst).toHaveBeenCalledWith({
+      where: {
+        workspaceId: "workspace_123",
+        provider: "ZERNIO",
+        zernioAccountId: { not: null },
+      },
       orderBy: { connectedAt: "desc" },
     });
   });

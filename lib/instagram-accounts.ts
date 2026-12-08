@@ -1,4 +1,24 @@
 import { prisma } from "@/lib/db/client";
+import { instagramProviderMode } from "@/lib/env";
+
+/** Accounts a campaign, simulation, webhook or poll may use. */
+export function linkedAccountWhere(workspaceId: string) {
+  if (instagramProviderMode() === "zernio") {
+    return {
+      workspaceId,
+      provider: "ZERNIO" as const,
+      zernioAccountId: { not: null },
+    };
+  }
+  return { workspaceId };
+}
+
+export function isLinkedZernioAccount(account: {
+  provider: string;
+  zernioAccountId?: string | null;
+}) {
+  return account.provider === "ZERNIO" && Boolean(account.zernioAccountId);
+}
 
 export async function canConnectInstagramAccount({
   workspaceId,
@@ -31,12 +51,12 @@ export async function getWorkspaceInstagramAccount(
 ) {
   if (instagramAccountId && instagramAccountId !== "all") {
     return prisma.instagramAccount.findFirst({
-      where: { id: instagramAccountId, workspaceId },
+      where: { ...linkedAccountWhere(workspaceId), id: instagramAccountId },
     });
   }
 
   return prisma.instagramAccount.findFirst({
-    where: { workspaceId },
+    where: linkedAccountWhere(workspaceId),
     orderBy: { connectedAt: "desc" },
   });
 }

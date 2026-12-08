@@ -47,6 +47,7 @@ export async function POST(request: Request) {
   const account = await prisma.instagramAccount.findFirst({
     where: { provider: "ZERNIO", zernioAccountId: accountId },
   });
+  // No row means the Zernio account was never linked to a workspace.
   if (!account) return NextResponse.json({ success: true, ignored: true });
   const normalized = normalizeZernioEvent({ payload, account });
   if (!normalized) return NextResponse.json({ success: true, ignored: true });

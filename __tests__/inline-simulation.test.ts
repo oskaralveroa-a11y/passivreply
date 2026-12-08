@@ -121,6 +121,22 @@ describe("inline Zernio processing", () => {
     expect(sendCommentReply).toHaveBeenCalledWith(expect.objectContaining({ message: "Schau in deine DMs" }));
   });
 
+  it("ignores an account that was not linked", async () => {
+    process.env.INSTAGRAM_PROVIDER = "zernio";
+    vi.mocked(prisma.automation.findMany).mockResolvedValue([
+      { ...automation, instagramAccount: { ...automation.instagramAccount, provider: "META", zernioAccountId: null } },
+    ] as never);
+    await deliverCommentInline({
+      instagramId: "ig",
+      commentId: "c1",
+      commentText: "START",
+      commenterId: "person",
+      mediaId: "post",
+    });
+    expect(prisma.dmLog.create).not.toHaveBeenCalled();
+    expect(sendPrivateReply).not.toHaveBeenCalled();
+  });
+
   it("records a sandbox comment without a webhook", async () => {
     const planned = await simulateComment({ workspaceId: "ws", text: "START bitte", username: "ada" });
     expect(planned?.automationName).toBe("START");

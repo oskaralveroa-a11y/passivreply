@@ -69,7 +69,6 @@ describe("PATCH /api/automations", () => {
     expect(response.status).toBe(200);
     expect(mockPrisma.instagramAccount.findFirst).toHaveBeenCalledWith({
       where: { id: "account_new", workspaceId: "workspace_123" },
-      select: { id: true },
     });
     expect(mockPrisma.automation.update).toHaveBeenCalledWith({
       where: { id: "automation_123" },

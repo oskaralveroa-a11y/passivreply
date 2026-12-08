@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentWorkspaceId } from "@/lib/auth";
+import { getWorkspaceInstagramAccount } from "@/lib/instagram-accounts";
 import { prisma } from "@/lib/db/client";
 import {
   calculateCtr,
@@ -333,14 +334,7 @@ export async function POST(request: NextRequest) {
       where: { id: workspaceId },
       select: { id: true },
     }),
-    requestedInstagramAccountId
-      ? prisma.instagramAccount.findFirst({
-          where: { id: requestedInstagramAccountId, workspaceId },
-        })
-      : prisma.instagramAccount.findFirst({
-          where: { workspaceId },
-          orderBy: { connectedAt: "desc" },
-        }),
+    getWorkspaceInstagramAccount(workspaceId, requestedInstagramAccountId),
   ]);
 
   if (!workspace) {
@@ -506,10 +500,10 @@ export async function PATCH(request: NextRequest) {
     automationData.instagramAccountId !== undefined &&
     automationData.instagramAccountId !== existing.instagramAccountId
   ) {
-    const account = await prisma.instagramAccount.findFirst({
-      where: { id: automationData.instagramAccountId, workspaceId },
-      select: { id: true },
-    });
+    const account = await getWorkspaceInstagramAccount(
+      workspaceId,
+      automationData.instagramAccountId
+    );
     if (!account) {
       return NextResponse.json(
         { success: false, error: "Instagram account not found" },

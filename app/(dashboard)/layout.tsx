@@ -7,6 +7,9 @@ import { prisma } from "@/lib/db/client";
 import { getActiveWorkspaceForUser } from "@/lib/active-workspace";
 import { canCreateAdditionalWorkspace } from "@/lib/workspace-policy";
 import { zernioDryRunEnv } from "@/lib/processing-mode";
+import { linkedAccountWhere } from "@/lib/instagram-accounts";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata() {
   const { t } = await getI18n();
@@ -31,7 +34,7 @@ export default async function DashboardLayout({
     select: { platformRole: true },
   });
   const accounts = await prisma.instagramAccount.findMany({
-    where: { workspaceId: active.workspace.id },
+    where: linkedAccountWhere(active.workspace.id),
     orderBy: { connectedAt: "desc" },
     select: { username: true },
   });

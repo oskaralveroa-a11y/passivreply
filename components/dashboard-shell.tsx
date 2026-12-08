@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Sidebar from "@/components/sidebar";
+import SimulationBanner from "@/components/simulation-banner";
 import type { WorkspaceOption } from "@/components/workspace-switcher";
 import TopBar from "@/components/top-bar";
 
@@ -53,11 +54,7 @@ export default function DashboardShell({
             whole page sideways on a phone. */}
         <main className="flex-1 overflow-y-auto overflow-x-hidden">
           <div className="px-4 lg:px-8 py-5 sm:py-6 max-w-7xl mx-auto space-y-4">
-            {simulationOn && (
-              <p className="rounded border border-[#D4AF37] bg-[#1A1A1A] px-4 py-3 text-sm font-medium text-[#D4AF37]">
-                Simulationsmodus aktiv – es werden keine echten DMs verschickt
-              </p>
-            )}
+            <SimulationBanner initial={simulationOn} />
             {children}
           </div>
         </main>
