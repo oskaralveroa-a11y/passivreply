@@ -17,8 +17,26 @@ function databaseUrlForThisProcess(): string {
   throw new Error("DATABASE_URL environment variable is required");
 }
 
+/**
+ * node-pg treats sslmode=require as verify-full unless uselibpqcompat=true.
+ * Supabase's pooler then fails in Node with
+ * "self-signed certificate in certificate chain". libpq's require still
+ * encrypts and skips that chain check. Prisma Migrate uses its own client
+ * and is unaffected.
+ */
+export function withLibpqSslCompat(connectionString: string): string {
+  if (!/(?:^|[?&])sslmode=require(?:&|$)/.test(connectionString)) {
+    return connectionString;
+  }
+  if (/(?:^|[?&])uselibpqcompat=true(?:&|$)/.test(connectionString)) {
+    return connectionString;
+  }
+  const joiner = connectionString.includes("?") ? "&" : "?";
+  return `${connectionString}${joiner}uselibpqcompat=true`;
+}
+
 function createPrismaClient() {
-  const databaseUrl = databaseUrlForThisProcess();
+  const databaseUrl = withLibpqSslCompat(databaseUrlForThisProcess());
 
   // Without an explicit cap, pg.Pool opens up to 10 connections per process and
   // the adapter was only given the connection string. On serverless every warm
