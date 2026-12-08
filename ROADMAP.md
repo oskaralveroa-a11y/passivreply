@@ -7,7 +7,7 @@ Etappen 0 bis 8 und ihr Status stehen in `STATUS.md`. Diese Datei hält nur die 
 | Etappe | Fertig wenn | Stand |
 | --- | --- | --- |
 | 0 Analyse | Rechte, Repo, Lizenz, Architektur, Kosten | dokumentiert |
-| 1 Basis | lokaler Build, CI, Testdaten | lokal grün, CI des neuen HEAD offen |
+| 1 Basis | lokaler Build, CI, Testdaten | CI-Lauf 48096721499 grün, Supabase-Migration noch ohne Passwort |
 | 2 UI und Auth | Landing, Google-Testlogin, Einladungen | Landing da, Google-Login blockiert |
 | 3 Isolation | zwei Workspaces bestehen Negativtests | Test grün, RLS offen |
 | 4 Instagram | OAuth, signierter Webhook, simulierte Keyword-DM | Simulation da, Meta-App fehlt |

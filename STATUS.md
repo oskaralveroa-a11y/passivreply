@@ -29,18 +29,18 @@ Kosten dieses Laufs: keine neuen bezahlten Dienste. Supabase Free war schon von 
 - Fehler: `gh api user` 403. Plan von Vercel nicht gelesen.
 - Kosten: 0.
 - Blocker: keine für die Dokumentation.
-- Nächste Aktion: Etappe 1, CI des neuen HEAD abwarten.
+- Nächste Aktion: Etappe 1 ist für CI belegt. Als Nächstes die Supabase-URLs.
 
-### 1 Basis — IN ARBEIT
+### 1 Basis — VERIFIZIERT für Build, CI und lokale Testdaten
 
-Lokaler Build und die Suite sind belegt. Die GitHub-CI des neuen HEAD noch nicht.
+Die Migration gegen Supabase ist davon getrennt und bleibt `BLOCKIERT`, bis die URLs da sind.
 
-- Commit: `2dcf2b49` (CI grün, ein Check, Erfolg). Danach `ae5cc17`, `b6fdbc0`.
-- Tests am 8. Dezember 2026, lokal, `DATABASE_URL` und `TEST_DATABASE_URL` auf Postgres 16, `TEST_REDIS_URL` auf Redis 7: `tsc --noEmit` Exit 0, `eslint` Exit 0, `vitest run` 38 Dateien, 470 Tests, 0 fehlgeschlagen. Seed davor: drei Entwürfe `isActive = false`. `next build` war auf `2dcf2b49` grün und wurde nach den zwei Folgecommits nicht wiederholt.
-- Fehler: keine im lokalen Lauf.
+- Commit: `89df6f608d3fa899fd6ba06361d14a4d261b5e86`. GitHub Actions Lauf `48096721499`, Job «TypeScript checks», Erfolg, etwa 1 min 49 s. Ein Hinweis, kein Fehler: Node 20 auf den Actions ist veraltet, der Lauf ging auf Node 24.
+- Tests lokal davor, Postgres 16 und Redis 7: `tsc --noEmit` Exit 0, `eslint` Exit 0, `vitest run` 38 Dateien, 470 Tests, 0 fehlgeschlagen. Seed: drei Entwürfe `isActive = false`.
+- Fehler: keine.
 - Kosten: 0.
-- Blocker: GitHub-CI des HEAD nach dem Push noch offen. Supabase-Migration nicht ausgeführt, weil kein Passwort da ist.
-- Nächste Aktion: Push, CI abwarten. Oskar setzt `DATABASE_URL` und `DIRECT_URL`.
+- Blocker: `npx prisma migrate deploy` gegen Supabase nicht ausgeführt. Kein Datenbankpasswort in dieser Sitzung.
+- Nächste Aktion: Oskar setzt `DATABASE_URL` und `DIRECT_URL` aus dem Connect-Dialog. Format in `DEPLOYMENT.md`.
 
 ### 2 UI und Auth — IN ARBEIT
 
@@ -114,4 +114,4 @@ Lokaler Build und die Suite sind belegt. Die GitHub-CI des neuen HEAD noch nicht
 
 ## Wiederaufnahme
 
-Erste nicht blockierte Arbeit nach einem grünen CI-Lauf des HEAD: nichts Produktives deployen. Wenn CI rot ist, die Ursache im Log lesen und korrigieren, ohne Tests abzuschalten. Wenn CI grün ist, auf Oskars `DATABASE_URL` und `DIRECT_URL` warten, dann `npx prisma migrate deploy` gegen Supabase. Das ist der nächste Schritt, der Zugangsdaten braucht. Format in `DEPLOYMENT.md`.
+CI des Stands `89df6f6` ist grün (Lauf `48096721499`). Nächster Schritt, der Zugangsdaten braucht: `DATABASE_URL` und `DIRECT_URL` setzen, dann `npx prisma migrate deploy` gegen Supabase. Format in `DEPLOYMENT.md`. Nichts deployen und nichts mergen ohne Freigabe. Wenn ein späterer CI-Lauf rot ist, die Ursache im Log korrigieren, ohne Tests abzuschalten.
