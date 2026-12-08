@@ -1,5 +1,25 @@
 # Roadmap
 
+Etappen 0 bis 8 und ihr Status stehen in `STATUS.md`. Diese Datei hält nur die Richtung. Die Datenbankentscheidung (Supabase statt Neon) steht in `DECISIONS.md`.
+
+## Etappen
+
+| Etappe | Fertig wenn | Stand |
+| --- | --- | --- |
+| 0 Analyse | Rechte, Repo, Lizenz, Architektur, Kosten | dokumentiert |
+| 1 Basis | lokaler Build, CI, Testdaten | lokal grün, CI des neuen HEAD offen |
+| 2 UI und Auth | Landing, Google-Testlogin, Einladungen | Landing da, Google-Login blockiert |
+| 3 Isolation | zwei Workspaces bestehen Negativtests | Test grün, RLS offen |
+| 4 Instagram | OAuth, signierter Webhook, simulierte Keyword-DM | Simulation da, Meta-App fehlt |
+| 5 Worker | Queue, Neustart, Retries, Dedup | Retries und Dedup getestet, kein VM-Neustart |
+| 6 Preview | HTTPS, mobile UI, Rollback | nicht deployt |
+| 7 Live-Test | ein freigegebener Kommentar, genau eine DM | nicht freigegeben |
+| 8 Öffentlichkeit | Meta-Freigabe, Datenschutz, Betreiberfreigabe | Entwürfe, Registrierung bleibt zu |
+
+## Phasen aus der Spezifikation
+
+Phase A ist das private MVP für ein Konto. Phase B ist Mehrbenutzer mit Einladungen. Phase C ist die öffentliche Registrierung und kommt erst nach ausdrücklicher Freigabe. Keine Abos im MVP.
+
 ## Phase A — privat, ein Konto
 
 Erledigt in diesem Stand, soweit es ohne Meta-, Google- und Hosting-Konten geht:

@@ -1,0 +1,37 @@
+# Entscheidungen
+
+## Branch heisst `cursor/passivreply-mvp-3221`, nicht `feature/neo-mvp`
+
+Die Spezifikation v2 schlägt `feature/neo-mvp` vor. Dieser Lauf ist ein Cloud-Agent mit einer festen Branch-Konvention: Präfix `cursor/`, Suffix `-3221`. Pull Request 1 ist bereits auf `cursor/passivreply-mvp-3221` geöffnet und die CI dort war grün (`2dcf2b49`). Ein zweiter Branch würde den offenen PR und die Nachweise spalten. Deshalb bleibt die bestehende Konvention. `feature/neo-mvp` wird nicht angelegt.
+
+## Datenbank ist Supabase, nicht Neon
+
+Oskar hat ein bestehendes Supabase-Konto. Neu angelegt, ohne dass diesem Agenten Zugangsdaten vorliegen:
+
+- Projektname `passivreply`
+- Ref `dmfbjfsjockziuwykphp`
+- Region `eu-central-2` (Zürich)
+- Postgres 17
+- Free Plan, von Oskar mit 0 USD und erlaubter kommerzieller Nutzung angegeben. Die kommerzielle Klausel wurde in diesem Lauf nicht noch einmal in den Supabase-Vertragsseiten nachgelesen.
+
+Neon bleibt eine dokumentierte Alternative in `docs/costs.md`. Es wird kein Neon-Projekt angelegt.
+
+Prisma 7 in diesem Repo hat keine `url` und kein `directUrl` im `schema.prisma`. Die Migrations-URL steht in `prisma.config.ts` (`datasource.url`). Der Typ `Datasource` kennt `url` und `shadowDatabaseUrl`, kein `directUrl`. Deshalb:
+
+- `DATABASE_URL` ist die Laufzeitverbindung. Auf Vercel der Transaction Pooler, Port 6543.
+- `DIRECT_URL` ist die Verbindung für `prisma migrate`. `prisma.config.ts` nimmt `DIRECT_URL`, und nur wenn die fehlt, `DATABASE_URL` (lokales Postgres mit einer URL).
+- Der Worker startet mit `DATABASE_CONNECTION=session` und benutzt dann `DIRECT_URL`, weil ein dauerhafter Prozess nicht in den Transaction Pooler gehört.
+
+Der Adapter `@prisma/adapter-pg` legt keine benannten Prepared Statements an, solange kein `statementNameGenerator` gesetzt ist. Das ist hier nicht gesetzt. `?pgbouncer=true` bleibt an der Transaction-URL, weil Supabase und die Prisma-Dokumentation das so ausweisen. Der Adapter liest das Flag nicht selbst.
+
+Der Pooler-Host lässt sich nicht aus der Region zusammensetzen. Er wird aus dem Connect-Dialog kopiert. Siehe `DEPLOYMENT.md`.
+
+## Öffentliche Antwort erst nach erfolgreicher DM
+
+Kapitel 12 verlangt die optionale öffentliche Antwort nur nach tatsächlich erfolgreicher Zustellung. Der Upstream hat sie vor der DM und auch bei fehlgeschlagener DM gesendet. Das ist geändert: `deliverPublicReply` läuft nach dem Status `SENT` oder bei einem späteren Durchlauf, der bereits `SENT` sieht. Fehlschlag und unbestätigter Versand lösen keine öffentliche Antwort aus. Belegt durch die Tests in `__tests__/dm-worker.test.ts`.
+
+## Weiterhin offen, bewusst nicht in diesem Schritt geschlossen
+
+- Postgres Row Level Security ist nicht aktiv. Die Trennung prüft die Anwendung. Negativtest: `__tests__/tenant-isolation.db.test.ts`.
+- Die Instagram-Login-Scopes im Code enthalten zusätzlich `instagram_business_manage_messages` und `instagram_business_manage_insights`. Die Private-Replies-Seite listet für Instagram Login ausdrücklich `instagram_business_basic` und `instagram_business_manage_comments`. Das bleibt ein Prüfpunkt im Meta-Dashboard, keine stille Änderung der Scopes.
+- Das Fork `oskaralveroa-a11y/passivreply` ist öffentlich, weil ein Fork eines öffentlichen Repos nicht privat sein kann. Eine separate private Kopie ist Oskars Entscheidung. Bis dahin keine Secrets im Repo.

@@ -1,54 +1,117 @@
 # STATUS
 
-Stand: 8. Dezember 2026. Branch mit dem PassivReply-MVP. Kein Produktionsdeployment, keine echten Nachrichten, keine kostenpflichtigen Konten.
+Fortschritt für einen neuen Agenten. Regeln in `AGENTS.md`. Entscheidungen in `DECISIONS.md`. Letzter geprüfter Code vor diesem Dokument: `b6fdbc0` (Supabase-URLs) und `ae5cc17` (öffentliche Antwort). Der MVP-Commit davor ist `2dcf2b49cd0f094e2fcfc7e91bfec0a7e6898714`.
 
-## Was upstream schon konnte
+Statuswerte: `TODO`, `IN ARBEIT`, `BLOCKIERT`, `VERIFIZIERT`. Ohne Nachweis kein `VERIFIZIERT`.
 
-Fork von https://github.com/diwennee/openreply, Commit `553bd17c48b1b58d145ad4091377ae1c38e4f320`. MIT, Copyright Anish Raj und Diwen Huang. Lizenzdatei unverändert.
+## Fähigkeiten (Etappe 0)
 
-Bereits vorhanden und weiterverwendet:
+| Fähigkeit | Befund | Folge |
+| --- | --- | --- |
+| Shell und Dateisystem | Vorhanden. Node, npm, Postgres 16 und Redis 7 lokal. | Build und Tests laufen hier. |
+| GitHub | Remote `oskaralveroa-a11y/passivreply`, PR 1. `gh auth status` in dieser Shell: Konto `cursor`, Token nicht ausgelesen. `gh api user` antwortet 403 `Resource not accessible by integration`. Scopes `repo` und `workflow` für `oskaralveroa-a11y` sind hier nicht belegt, der Push des MVP-Commits hat funktioniert. GitHub-Connector ist in der Werkzeugliste. | Issues und API als User nicht aus dieser Integration. Git-Push über die Agent-Credentials ja. |
+| Vercel | Connector vorhanden. Team laut Auftrag: `Oskar's projects`, Slug `oskars-projects-9732db4b`. Plan nicht geprüft. | Kein Deploy in diesem Lauf. Kein `vercel --prod`. |
+| Supabase | Connector vorhanden. Projekt `passivreply`, Ref `dmfbjfsjockziuwykphp`, Region `eu-central-2`, Postgres 17, Free. Keine Zugangsdaten in dieser Sitzung, keine Verbindung getestet. | Migration gegen Supabase ist `BLOCKIERT`, bis Oskar die beiden URLs setzt. |
+| Worker-Host | Keiner. | Etappe 5 als Prozessneustart auf einer VM und Etappe 6 bleiben offen. |
+| Redis Cloud | Keine Instanz. Lokal Redis 7 nur für Tests. | Queue in der Cloud `BLOCKIERT`. |
+| Google OAuth | Kein Client. | Echter Login `BLOCKIERT`. |
+| Meta-App | Keine. | Echter Versand `BLOCKIERT`. |
+| Repository-Sichtbarkeit | Fork ist öffentlich. Forks öffentlicher Repos können nicht privat sein. | Keine Secrets im Repo. Eine private Kopie ist eine offene Entscheidung für Oskar. |
 
-- Next.js 16, React 19, Prisma 7, PostgreSQL, BullMQ, Redis, Auth.js 5 mit E-Mail-Link (Resend oder SMTP).
-- Workspaces, Rollen owner/admin/member, Einladungen in einen Workspace, Instagram-Konten mit verschlüsseltem Token (AES-256-GCM), ein Instagram-Konto global eindeutig.
-- Instagram Login und optional Unified Login, Webhook GET-Verify und `X-Hub-Signature-256` mit timing-safe Vergleich.
-- Keyword-Matcher mit Unicode, ganzes Wort oder enthält. Eigene Kommentare werden im Parser verworfen.
-- Eine private Antwort pro Kommentar über die Kampagnen hinweg (`DmLog` plus Prüfung auf bereits `SENT`).
-- Worker mit Backoff, Rate-Limit, unbestätigter Zustellung (`dmDeliveryUnconfirmed`), öffentlicher Antwort, Follow-Gate, Link-Tracking, Postfach.
-- Optionales Zernio. Für PassivReply nicht nötig. Der Code bleibt, die Startseite bewirbt ihn nicht.
-- Vitest, GitHub Actions (Lint, Typen, Tests, Build).
+Kosten dieses Laufs: keine neuen bezahlten Dienste. Supabase Free war schon von Oskar angelegt.
 
-Nicht blind angehoben: Dependencies bleiben auf dem Lockfile. Prisma meldet 8.0.0-rc als verfügbar. Das ist kein Upgrade.
+## Etappen
 
-## Was dieser Stand ergänzt
+### 0 Analyse — VERIFIZIERT
 
-- Deutsche Oberfläche (Schweizer Schreibweise, kein ß), Standard ohne Sprach-Cookie `de-CH`. Farben #1A1A1A, #D4AF37, #FFFFFF.
-- Google-Login nur mit `openid email profile`, PKCE und state, kein automatisches Verknüpfen unbestätigter E-Mails. E-Mail-Login bleibt.
-- `INVITE_ONLY` standardmässig an. `PLATFORM_OWNER_EMAIL` wird beim Anlegen Plattform-Admin. Rolle viewer. Plattform-Einladungen.
-- Match-Modus exakt / ganzes Wort / enthält, Cooldown, Testmodus, Opt-out (STOP, STOPP, ABMELDEN, UNSUBSCRIBE), 7-Tage-Fenster wenn der Webhook eine Zeit liefert, globaler Not-Aus, Dead-Letter-Queue `dm-dead-letter`, Webhook-Dedup über SHA-256.
-- Kontakte und CSV-Export. Drei Beispielkampagnen als Entwürfe, nur per `npm run seed:examples`.
-- Seiten Datenschutz, Nutzungsbedingungen, Impressum, Datenlöschung, Meta-Callback `POST /api/meta/data-deletion`.
-- CI startet Postgres und Redis und setzt `TEST_DATABASE_URL`.
+- Commit: Dokumentation in dem Commit, der diese Datei enthält. Code-Stand `b6fdbc0`.
+- Tests: nicht die Definition dieser Etappe. Fähigkeitstabelle oben ist der Nachweis.
+- Fehler: `gh api user` 403. Plan von Vercel nicht gelesen.
+- Kosten: 0.
+- Blocker: keine für die Dokumentation.
+- Nächste Aktion: Etappe 1, CI des neuen HEAD abwarten.
 
-## Meta, geprüft am 8. Dezember 2026
+### 1 Basis — IN ARBEIT
 
-- Graph-Changelog: neueste Version v27.0 (4. November 2026). v25.0 eingeführt 18. Februar 2026, verfügbar bis 29. Juli 2028. Der Code-Default bleibt `v25.0`, weil der Upstream darauf geschrieben ist. `META_GRAPH_API_VERSION=v27.0` erst setzen, wenn die App das hergibt. Quelle: https://developers.facebook.com/docs/graph-api/changelog
-- Private Replies: eine Nachricht, innert 7 Tagen, Live nur während der Übertragung, Folgenachrichten nur nach einer Antwort und innert 24 Stunden. Host `graph.instagram.com` bei Instagram Login, `graph.facebook.com` bei Unified Login. Quelle: https://developers.facebook.com/docs/instagram-platform/instagram-api-with-instagram-login/messaging-api/private-replies
-- Dieselbe Seite nennt für Instagram Login die Berechtigungen `instagram_business_basic` und `instagram_business_manage_comments` sowie die Webhook-Felder `comments` und `live_comments`. Für Unified Login steht zusätzlich `instagram_manage_messages`, um private Antworten zu senden. Der vorhandene Instagram-Login-Code verlangt ausserdem `instagram_business_manage_messages` und `instagram_business_manage_insights`. Messages braucht der Versand und das Postfach. Insights braucht die Follower-Auswertung, nicht die private Antwort. Ob die Instagram-Login-Spalte `instagram_business_manage_messages` nur verkürzt dargestellt hat, ist an der App-Oberfläche zu bestätigen. Menünamen im Meta-Dashboard wurden hier nicht gesehen und werden nicht erfunden.
-- Data Deletion Callback: `signed_request`, Antwort `{ url, confirmation_code }`. Quelle: https://developers.facebook.com/docs/development/create-an-app/app-dashboard/data-deletion-callback
-- App Review und Advanced Access sind nicht beantragt. Standard Access deckt nur Konten, die der App als Tester hinzugefügt sind. Öffentliches Onboarding bleibt aus.
+Lokaler Build und die Suite sind belegt. Die GitHub-CI des neuen HEAD noch nicht.
 
-## Unfertig oder bewusst nicht scharf
+- Commit: `2dcf2b49` (CI grün, ein Check, Erfolg). Danach `ae5cc17`, `b6fdbc0`.
+- Tests am 8. Dezember 2026, lokal, `DATABASE_URL` und `TEST_DATABASE_URL` auf Postgres 16, `TEST_REDIS_URL` auf Redis 7: `tsc --noEmit` Exit 0, `eslint` Exit 0, `vitest run` 38 Dateien, 470 Tests, 0 fehlgeschlagen. Seed davor: drei Entwürfe `isActive = false`. `next build` war auf `2dcf2b49` grün und wurde nach den zwei Folgecommits nicht wiederholt.
+- Fehler: keine im lokalen Lauf.
+- Kosten: 0.
+- Blocker: GitHub-CI des HEAD nach dem Push noch offen. Supabase-Migration nicht ausgeführt, weil kein Passwort da ist.
+- Nächste Aktion: Push, CI abwarten. Oskar setzt `DATABASE_URL` und `DIRECT_URL`.
 
-- Keine echte Google-, Meta-, Neon-, Redis- oder Vercel-Verbindung. Keine Preview-URL.
-- Postgres Row Level Security ist nicht eingerichtet. Isolation ist Anwendungslogik plus Fremdschlüssel. Der Integrationstest prüft die Abfragen.
-- Öffentliche Kommentarantwort des Upstream kann auch dann laufen, wenn die Direktnachricht scheitert. Die Beispielentwürfe lassen sie aus. Eine Garantie «nur nach erfolgreicher Zustellung» ist damit nicht für alle geerbten Kampagnen erzwungen.
-- Live-Kommentare haben kein eigenes, kürzeres Fenster im Worker. Fehlt die Kommentarzeit im Webhook, wird das 7-Tage-Fenster nicht geraten (lieber kein falsches Blockieren).
-- Der Not-Aus und Opt-out greifen im Worker nur, wenn das Prisma-Modell existiert. Unit-Tests ohne diese Tabellen senden wie bisher.
-- Dead-Letter liegt in Redis und überlebt einen Redis-Neustart ohne Persistenz nicht. Der `DmLog` in Postgres bleibt.
-- Favicon und einige geerbte Marken-Dateien von OpenReply liegen noch unter `public/brand`. Die Startseite nutzt sie nicht.
-- Rechtstexte sind Entwürfe mit Platzhaltern. Keine Rechtskonformität.
-- Voller Browser-E2E (Tastatur, mobil, Desktop) ist in diesem Lauf nicht gegen eine laufende Oberfläche gefahren. Lint, Typen, Unit- und Postgres-Integrationstests ja.
+### 2 UI und Auth — IN ARBEIT
 
-## Nächster manueller Schritt
+- Commit: `2dcf2b49` für Landing, Google-Button, Einladungspflicht. Nicht erneut gebaut nach `b6fdbc0`.
+- Tests: Einladungslogik in `__tests__/passivreply-acceptance.test.ts`. Startseite per `curl` auf `2dcf2b49`: Hero «Deine Kommentare. Deine Leads. Deine Automatisierung.», CTA «Mit Google anmelden», Webhook-Challenge bei richtigem Token, 403 bei falschem.
+- Fehler: kein Google-Client, daher kein Testlogin.
+- Kosten: 0.
+- Blocker: `BLOCKIERT` für den echten Google-Login, bis `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` und `PLATFORM_OWNER_EMAIL` gesetzt sind. Callback `{NEXTAUTH_URL}/api/auth/callback/google`.
+- Nächste Aktion: Oskar legt den OAuth-Client an. Siehe `DEPLOYMENT.md` Schritt 5.
 
-Siehe die nummerierte Liste in der Abschlussmeldung und in `DEPLOYMENT.md`. Zuerst GitHub ist schon da. Als Nächstes braucht es kein bezahltes Konto, sondern die Entscheidung, welche E-Mail `PLATFORM_OWNER_EMAIL` wird, und danach Google Cloud, bevor Meta sinnvoll ist.
+### 3 Isolation — VERIFIZIERT für den automatischen Negativtest
+
+- Commit: `2dcf2b49`, Test `__tests__/tenant-isolation.db.test.ts`. Im Lauf mit 470 Tests enthalten.
+- Tests: zweiter Workspace sieht Kampagne, Kontakt, DmLog und die fremde Instagram-ID nicht. Dieselbe `instagramId` ein zweites Mal ergibt `P2002`.
+- Fehler: keine.
+- Kosten: 0.
+- Blocker: Row Level Security ist nicht aktiv. Das bleibt eine Lücke, kein Fehlschlag des Anwendungstests. Ein Live-Login mit zwei echten Personen fehlt.
+- Nächste Aktion: RLS nur, wenn Oskar es vor dem Mehrbenutzer-Betrieb verlangt. Bis dahin die Abfragen mit `workspaceId` weiter prüfen.
+
+### 4 Instagram — IN ARBEIT
+
+- Commit: Webhook und Matcher aus dem Upstream plus `2dcf2b49`. Öffentliche Antwort korrigiert in `ae5cc17`.
+- Tests: Signatur abgelehnt und Challenge in den Unit-Tests und per curl. Keyword START, start, START!, nicht Neustart. Öffentliche Antwort nur nach `SENT`, nicht bei fehlgeschlagener DM (`__tests__/dm-worker.test.ts`).
+- Fehler: keine in den Tests.
+- Kosten: 0.
+- Blocker: `BLOCKIERT` für OAuth und einen echten Webhook, solange keine Meta-App existiert. Scope-Differenz bleibt offen, siehe unten.
+- Nächste Aktion: Meta-App, Redirect `{ORIGIN}/api/instagram/callback`, Webhook `{ORIGIN}/api/webhook`.
+
+### 5 Worker — IN ARBEIT
+
+- Commit: Queue, Dedup und Retry aus dem Upstream. `ae5cc17` ändert nur die öffentliche Antwort. `b6fdbc0` lässt den Worker `SELECT 1` und bei `DATABASE_CONNECTION=session` die `DIRECT_URL` nutzen. `npm run worker` setzt das.
+- Tests: Dedup-Job-Id, Backoff, 429/5xx in `__tests__/passivreply-acceptance.test.ts`. Redis-Rate-Limiter mit `TEST_REDIS_URL`, im Lauf der 470 enthalten. Kein Kill des Worker-Prozesses und kein Neustart auf einer VM.
+- Fehler: keine in den Tests.
+- Kosten: 0.
+- Blocker: `BLOCKIERT` für Neustart-Nachweis, bis ein Host da ist. Redis Cloud fehlt.
+- Nächste Aktion: Redis-Instanz, dann Worker-VM. Nicht auf Vercel.
+
+### 6 Preview — TODO
+
+- Commit: keiner für ein Deployment.
+- Tests: keine HTTPS-URL.
+- Fehler: keine, weil nicht gestartet.
+- Kosten: 0. Ein Deploy auf Hobby wäre für kommerzielle Nutzung ungeklärt.
+- Blocker: `BLOCKIERT` bis Vercel-Projekt, Supabase-URLs und die Freigabe für eine Preview da sind. Kein `vercel --prod`.
+- Nächste Aktion: Preview erst nach gesetzten Secrets.
+
+### 7 Live-Test — TODO
+
+- Commit: keiner.
+- Tests: keine echte DM. Ausdrücklich nicht gesendet.
+- Fehler: keine.
+- Kosten: 0.
+- Blocker: `BLOCKIERT` bis Oskar einen Test mit einem zweiten Konto freigibt.
+- Nächste Aktion: keine, bevor Etappe 4 und 5 einen Host haben und Oskar ja sagt.
+
+### 8 Öffentlichkeit — TODO
+
+- Commit: Rechtsseiten sind Entwürfe mit Platzhaltern (`2dcf2b49`).
+- Tests: keine App-Review.
+- Fehler: keine.
+- Kosten: 0.
+- Blocker: `BLOCKIERT`. Meta-Freigabe, Google-Produktion und Betreiberangaben fehlen. `INVITE_ONLY` bleibt an.
+- Nächste Aktion: keine, bevor Oskar die öffentlichen Angaben und die Freigabe gibt.
+
+## Offene Prüfpunkte
+
+- RLS: nicht implementiert. Anwendungstest ist grün.
+- Instagram-Scopes: Code verlangt bei Instagram Login `instagram_business_basic`, `instagram_business_manage_messages`, `instagram_business_manage_comments`, `instagram_business_manage_insights` (`lib/meta/oauth.ts`). Die Private-Replies-Doku vom 8. Dezember 2026 nennt für Instagram Login `instagram_business_basic` und `instagram_business_manage_comments`. Messages steht dort bei Unified Login. Insights ist für die Follower-Zahlen, nicht für die private Antwort. Nicht still geändert.
+- Öffentliche Antwort nach fehlgeschlagener DM: behoben in `ae5cc17`. Nicht mehr offen.
+- Supabase-Pause: Free-Projekt mit zu wenig Aktivität über 7 Tage pausiert. Nachweis der Regel: https://supabase.com/docs/guides/platform/free-project-pausing . Der Worker-Heartbeat fragt `SELECT 1`. Ohne Worker und ohne Traffic kann das Projekt pausieren. Redis-Heartbeat allein reicht nicht.
+
+## Wiederaufnahme
+
+Erste nicht blockierte Arbeit nach einem grünen CI-Lauf des HEAD: nichts Produktives deployen. Wenn CI rot ist, die Ursache im Log lesen und korrigieren, ohne Tests abzuschalten. Wenn CI grün ist, auf Oskars `DATABASE_URL` und `DIRECT_URL` warten, dann `npx prisma migrate deploy` gegen Supabase. Das ist der nächste Schritt, der Zugangsdaten braucht. Format in `DEPLOYMENT.md`.

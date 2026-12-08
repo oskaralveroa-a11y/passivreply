@@ -19,7 +19,7 @@ Deutsche Oberfläche, Google-Login neben dem optionalen E-Mail-Link, Einladungsp
 ```bash
 npm ci
 cp .env.example .env
-# Postgres und Redis starten, DATABASE_URL und REDIS_URL eintragen
+# Postgres und Redis starten. Supabase: DATABASE_URL und DIRECT_URL, siehe .env.example
 npx prisma migrate deploy
 npm run dev          # http://localhost:3000
 npm run worker       # zweites Terminal, sendet nichts ohne aktive Kampagne
