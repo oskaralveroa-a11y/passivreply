@@ -40,7 +40,7 @@ Die Migration gegen Supabase ist davon getrennt und bleibt `BLOCKIERT`, bis die 
 - Fehler: keine.
 - Kosten: 0.
 - Blocker: `npx prisma migrate deploy` gegen Supabase nicht ausgeführt. Kein Datenbankpasswort in dieser Sitzung.
-- Nächste Aktion: Oskar setzt `DATABASE_URL` und `DIRECT_URL` aus dem Connect-Dialog. Format in `DEPLOYMENT.md`.
+- Nächste Aktion: Preview- und Development-Variablen sind gesetzt (Transaction Pooler und Session Pooler, Host `aws-1-eu-central-2.pooler.supabase.com`). Production bleibt leer. Deployment Protection ist aus. Ein Push löst die Preview aus. Ob `prisma migrate deploy` durchläuft, steht nach dem Build hier.
 
 ### 2 UI und Auth — IN ARBEIT
 
