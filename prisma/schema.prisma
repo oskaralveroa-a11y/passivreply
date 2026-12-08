@@ -153,6 +153,7 @@ model InstagramAccount {
   instagramId       String   @unique
   username          String
   name              String?
+  profilePictureUrl String?
   provider          InstagramProvider @default(META)
   /// Which Meta setup issued the token, for META accounts. Existing rows are
   /// INSTAGRAM: their tokens only work on graph.instagram.com. UNIFIED tokens

@@ -7,8 +7,8 @@ import { Prisma, type InstagramProvider } from '@/app/generated/prisma/client';
 const OPENING_DM_READ_FALLBACK_DELAY_MS = 5 * 60 * 1000;
 type InstagramPayload = Parameters<typeof parseCommentEvents>[0];
 
-export async function processInstagramWebhook({ payload: incoming, provider, workspaceId }: {
-  payload: InstagramPayload; provider: InstagramProvider; workspaceId?: string;
+export async function processInstagramWebhook({ payload: incoming, provider, workspaceId, source = "WEBHOOK" }: {
+  payload: InstagramPayload; provider: InstagramProvider; workspaceId?: string; source?: "WEBHOOK" | "POLLING";
 }) {
   if (incoming.object !== 'instagram' || !Array.isArray(incoming.entry)) return;
 
@@ -79,7 +79,7 @@ export async function processInstagramWebhook({ payload: incoming, provider, wor
           mediaId: event.mediaId,
           originalMediaId: event.originalMediaId,
           commentedAt: event.commentedAt,
-          source: "WEBHOOK",
+          source,
         },
         {
           jobId: commentJobId(event.instagramAccountId, event.commentId),

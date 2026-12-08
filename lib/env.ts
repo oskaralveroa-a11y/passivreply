@@ -77,6 +77,17 @@ export function isGoogleAuthConfigured(): boolean {
   return Boolean(googleClientId() && googleClientSecret());
 }
 
+export function instagramProviderMode(): "zernio" | "meta" {
+  return process.env.INSTAGRAM_PROVIDER?.trim().toLowerCase() === "zernio"
+    ? "zernio"
+    : "meta";
+}
+
+export function zernioApiKeyFromEnv(): string | null {
+  const value = process.env.ZERNIO_API_KEY?.trim();
+  return value ? value : null;
+}
+
 // Meta apps created from October 2026 only offer "API setup with Unified
 // login" (issues #103, #104). Setting the login configuration's ID makes new
 // connections go through Unified login, with META_APP_ID and

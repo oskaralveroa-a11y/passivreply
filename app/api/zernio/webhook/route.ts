@@ -1,0 +1,59 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/db/client";
+import { normalizeZernioEvent, verifyZernioSignature } from "@/lib/zernio/normalize-event";
+import { processInstagramWebhook } from "@/lib/queue/process-webhook";
+
+export const runtime = "nodejs";
+
+export async function POST(request: Request) {
+  const secret = process.env.ZERNIO_WEBHOOK_SECRET?.trim();
+  if (!secret) {
+    return NextResponse.json({ error: "Webhook secret is not configured" }, { status: 503 });
+  }
+  const rawBody = await request.text();
+  const signature = request.headers.get("x-zernio-signature");
+  if (!verifyZernioSignature({ rawBody, signature, secret })) {
+    return NextResponse.json({ error: "Invalid signature" }, { status: 401 });
+  }
+  let payload: unknown;
+  try {
+    payload = JSON.parse(rawBody);
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  if (
+    payload &&
+    typeof payload === "object" &&
+    "test" in payload &&
+    (payload as { test?: unknown }).test === true
+  ) {
+    return NextResponse.json({ success: true, test: true });
+  }
+  const accountId =
+    payload &&
+    typeof payload === "object" &&
+    "account" in payload &&
+    payload.account &&
+    typeof payload.account === "object" &&
+    "id" in payload.account &&
+    typeof payload.account.id === "string"
+      ? payload.account.id
+      : "";
+  if (!accountId) return NextResponse.json({ success: true, ignored: true });
+  const account = await prisma.instagramAccount.findFirst({
+    where: { provider: "ZERNIO", zernioAccountId: accountId },
+  });
+  if (!account) return NextResponse.json({ success: true, ignored: true });
+  const normalized = normalizeZernioEvent({ payload, account });
+  if (!normalized) return NextResponse.json({ success: true, ignored: true });
+  try {
+    await processInstagramWebhook({
+      payload: normalized,
+      provider: "ZERNIO",
+      workspaceId: account.workspaceId,
+    });
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json({ error: "Webhook processing failed; retry delivery." }, { status: 500 });
+  }
+}

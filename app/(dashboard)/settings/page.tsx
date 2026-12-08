@@ -5,6 +5,7 @@ import { useI18n } from "@/lib/i18n/provider";
 import { Suspense, useEffect, useState } from "react";
 import type { AccountOption } from "@/components/account-select";
 import { ZernioConnection } from "@/components/zernio-connection";
+import { ZernioPlatformConnect } from "@/components/zernio-platform-connect";
 import { InstagramConnectNotice } from "@/components/instagram-connect-notice";
 
 interface SettingsData {
@@ -63,14 +64,16 @@ export default function SettingsPage() {
   const [workspaceName, setWorkspaceName] = useState("");
   const [canCreateWorkspace, setCanCreateWorkspace] = useState(false);
   const [workspaceMessage, setWorkspaceMessage] = useState<string | null>(null);
+  const [instagramMode, setInstagramMode] = useState<"meta" | "zernio" | null>(null);
 
   useEffect(() => {
     Promise.all([
       fetch("/api/dashboard/stats").then((res) => res.json()),
       fetch("/api/workspace/members").then((res) => res.json()),
       fetch("/api/workspace").then((res) => res.json()),
+      fetch("/api/zernio/platform").then((res) => res.json()),
     ])
-      .then(([statsPayload, membersPayload, workspacePayload]) => {
+      .then(([statsPayload, membersPayload, workspacePayload, platformPayload]) => {
         if (statsPayload.success) setData(statsPayload.data);
         if (membersPayload.success) setMembersData(membersPayload.data);
         if (workspacePayload.success) {
@@ -80,6 +83,8 @@ export default function SettingsPage() {
           setWorkspaceName(active?.name ?? statsPayload.data?.workspace?.name ?? "");
           setCanCreateWorkspace(Boolean(workspacePayload.data.canCreate));
         }
+        if (platformPayload?.data?.mode === "zernio") setInstagramMode("zernio");
+        else setInstagramMode("meta");
       })
       .finally(() => setLoading(false));
   }, []);
@@ -207,7 +212,11 @@ export default function SettingsPage() {
         <p className="text-sm text-muted">{t("Saved in this browser. Campaign messages stay unchanged.")}</p>
       </section>
 
-      <ZernioConnection canManage={canManageMembers} />
+      {instagramMode === "zernio" ? (
+        <ZernioPlatformConnect canManage={canManageMembers} />
+      ) : (
+        <ZernioConnection canManage={canManageMembers} />
+      )}
 
       <section className="panel rounded p-4 sm:p-6">
         <h2 className="text-base font-semibold mb-6">{t("Instagram Connection")}</h2>
@@ -280,6 +289,7 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        {instagramMode !== "zernio" && (
         <div className="mt-6 pt-4 border-t border-border flex gap-3">
           <a
             href="/api/instagram/connect"
@@ -288,6 +298,7 @@ export default function SettingsPage() {
             {t("Connect using your own Meta app")}
           </a>
         </div>
+        )}
       </section>
 
       <section className="panel rounded p-4 sm:p-6">

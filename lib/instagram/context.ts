@@ -1,5 +1,6 @@
 import { decryptToken } from "@/lib/meta/oauth";
 import { prisma } from "@/lib/db/client";
+import { instagramProviderMode, zernioApiKeyFromEnv } from "@/lib/env";
 
 export type InstagramContext =
   | {
@@ -47,6 +48,17 @@ export async function createInstagramContext(
     };
   if (!account.zernioAccountId)
     throw new Error("Zernio account is not connected");
+  if (instagramProviderMode() === "zernio") {
+    const apiKey = zernioApiKeyFromEnv();
+    if (!apiKey) throw new Error("ZERNIO_API_KEY is not set");
+    return {
+      provider: "ZERNIO",
+      apiKey,
+      accountId: account.zernioAccountId,
+      instagramId: account.instagramId,
+      ...(operationId ? { operationId } : {}),
+    };
+  }
   const connection = await prisma.zernioConnection.findUnique({
     where: { workspaceId: account.workspaceId },
     select: { apiKey: true },

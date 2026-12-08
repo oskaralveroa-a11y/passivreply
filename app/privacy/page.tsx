@@ -22,7 +22,7 @@ export default function PrivacyPage() {
       <section>
         <h2 className="text-2xl font-semibold">Welche Daten</h2>
         <p className="mt-3">
-          Konto: Name, E-Mail und Profilbild aus Google (openid, email, profile) oder aus dem optionalen E-Mail-Login. Workspace, Mitgliedschaften, Rollen. Instagram: professionelle Konto-ID, Benutzername, verschlüsseltes Zugangs-Token, Ablauf. Kampagnen, Schlüsselwörter, Nachrichtentexte. Kommentare, die eine Regel prüfen: Kommentar-ID, Text, Instagram-ID und Anzeigename der Person, Zeitpunkt. Zustellstatus, technische Fehler ohne Token. Optional Klicks auf selbst gehostete HTTPS-Weiterleitungen, ohne personenbezogene Parameter in der Zieladresse.
+          Konto: Name, E-Mail und Profilbild aus Google (openid, email, profile) oder aus dem optionalen E-Mail-Login. Workspace, Mitgliedschaften, Rollen. Instagram über die eigene Meta-App: professionelle Konto-ID, Benutzername, verschlüsseltes Zugangs-Token, Ablauf. Instagram über Zernio: Zernio-Konto-ID, Benutzername und Profilbild, ohne Zugangs-Token in PassivReply. Kampagnen, Schlüsselwörter, Nachrichtentexte. Kommentare, die eine Regel prüfen: Kommentar-ID, Text, Instagram-ID und Anzeigename der Person, Zeitpunkt. Zustellstatus, technische Fehler ohne Token. Optional Klicks auf selbst gehostete HTTPS-Weiterleitungen, ohne personenbezogene Parameter in der Zieladresse.
         </p>
       </section>
       <section>
@@ -34,7 +34,7 @@ export default function PrivacyPage() {
       <section>
         <h2 className="text-2xl font-semibold">Dienstleister</h2>
         <p className="mt-3">
-          Vorgesehen, sobald der Betreiber sie einsetzt: Vercel (Web, API, OAuth, Webhooks), Neon (PostgreSQL), Redis Cloud (Warteschlange), ein eigener Worker auf einer VM, Google (Login), Meta (Instagram-API). Optional Resend oder ein eigener SMTP-Server für den E-Mail-Login. Auftragsbearbeitung und Übermittlung ins Ausland sind vor dem Produktivbetrieb zu prüfen, auch mit Blick auf das Schweizer DSG und, soweit anwendbar, die DSGVO.
+          Vorgesehen, sobald der Betreiber sie einsetzt: Vercel (Web, API, OAuth, Webhooks), Supabase (PostgreSQL), Redis (Warteschlange), ein eigener Worker auf einer VM, Google (Login). Instagram läuft entweder über eine eigene Meta-App oder über Zernio. Ist Zernio eingeschaltet, fliessen Kommentare, Direktnachrichten und die Kontoverbindung durch Zernio als Auftragsbearbeiter. PassivReply speichert in diesem Modus kein Instagram-Token. Meta bleibt verfügbar, wenn der Schalter auf meta steht. Optional Resend oder ein eigener SMTP-Server für den E-Mail-Login. Auftragsbearbeitung und Übermittlung ins Ausland sind vor dem Produktivbetrieb zu prüfen, auch mit Blick auf das Schweizer DSG und, soweit anwendbar, die DSGVO.
         </p>
       </section>
       <section>

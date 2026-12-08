@@ -28,6 +28,14 @@ Der Pooler-Host für dieses Projekt ist bestätigt: `aws-1-eu-central-2.pooler.s
 
 `pg` 8 behandelt `sslmode=require` ohne `uselibpqcompat=true` als `verify-full`. Der Preview-Healthcheck scheiterte damit an `self-signed certificate in certificate chain`, obwohl `prisma migrate deploy` auf Port 5432 schon durch war. `lib/db/client.ts` hängt `uselibpqcompat=true` an, wenn `sslmode=require` gesetzt ist. Die Verbindung bleibt verschlüsselt. Der Node-Client prüft die Zertifikatskette dann nicht. Test: `__tests__/db-ssl.test.ts`.
 
+## Instagram läuft vorerst über Zernio
+
+Eine eigene Meta-App ist für den ersten Betrieb nicht nötig. `INSTAGRAM_PROVIDER=zernio` schickt Konten, Kommentare, private Antworten und öffentliche Antworten über die Zernio-API (`https://zernio.com/api/v1`). Ungesetzt oder `meta` lässt den bisherigen Meta-Pfad unverändert, inklusive gespeicherter Tokens und `/api/webhook`.
+
+Der Schlüssel `ZERNIO_API_KEY` bleibt in der Umgebung. Verknüpfte Konten speichern Zernio-Konto-ID, Benutzername und Profilbild. `accessToken` bleibt leer. Webhooks kommen an `POST /api/zernio/webhook`. Die Prüfung ist HMAC-SHA256 des Rohbodies mit `ZERNIO_WEBHOOK_SECRET`, Header `X-Zernio-Signature`. Dieselbe Pipeline wie bei Meta: Dedup, Schlüsselwort, private Antwort, öffentliche Antwort erst nach bestätigter DM, ein Versand pro Kommentar, Sieben-Tage-Fenster. Ereignisse in Zernio: `comment.received`, `message.received`, `message.read`. Fehlt der Webhook, liest `GET /api/cron/zernio-comments` Kommentare und stellt sie in dieselbe Queue. Der Poller sendet nichts selbst.
+
+Kosten, von Oskar genannt: Free Plan mit 2 Konten, ab dem dritten Konto 6 USD pro Monat, erste 10'000 Direktnachrichten pro Monat frei. Kommentare und Nachrichten laufen durch Zernio. Zernio ist damit Auftragsbearbeiter. Das steht im Datenschutz-Entwurf. Oskar verbindet @passivstrategie in Zernio selbst. In Zernio keine parallele Comment-to-DM-Automation für dieselben Wörter anlegen.
+
 ## Öffentliche Antwort erst nach erfolgreicher DM
 
 Kapitel 12 verlangt die optionale öffentliche Antwort nur nach tatsächlich erfolgreicher Zustellung. Der Upstream hat sie vor der DM und auch bei fehlgeschlagener DM gesendet. Das ist geändert: `deliverPublicReply` läuft nach dem Status `SENT` oder bei einem späteren Durchlauf, der bereits `SENT` sieht. Fehlschlag und unbestätigter Versand lösen keine öffentliche Antwort aus. Belegt durch die Tests in `__tests__/dm-worker.test.ts`.

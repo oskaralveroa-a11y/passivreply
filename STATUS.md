@@ -15,7 +15,7 @@ Statuswerte: `TODO`, `IN ARBEIT`, `BLOCKIERT`, `VERIFIZIERT`. Ohne Nachweis kein
 | Worker-Host | Keiner. | Etappe 5 als Prozessneustart auf einer VM und Etappe 6 bleiben offen. |
 | Redis Cloud | Auf der Preview antwortet Redis mit PONG und die Queue ist leer. Eine eigene Redis-Cloud-Instanz ist hier nicht angelegt. Der Worker-Prozess fehlt, deshalb ist `/api/health` insgesamt 503. | Worker-Host weiter offen. |
 | Google OAuth | Kein Client. | Echter Login `BLOCKIERT`. |
-| Meta-App | Keine. | Echter Versand `BLOCKIERT`. |
+| Meta-App | Für den ersten Betrieb nicht nötig. `INSTAGRAM_PROVIDER=zernio` nutzt Zernio. Der Meta-Pfad bleibt, wenn die Variable fehlt oder `meta` ist. | Echter Versand weiter `BLOCKIERT`, bis Oskar das Konto in Zernio verbindet und einen Test freigibt. |
 | Repository-Sichtbarkeit | Fork ist öffentlich. Forks öffentlicher Repos können nicht privat sein. | Keine Secrets im Repo. Eine private Kopie ist eine offene Entscheidung für Oskar. |
 
 Kosten dieses Laufs: keine neuen bezahlten Dienste. Supabase Free war schon von Oskar angelegt.
@@ -68,7 +68,7 @@ Der Google-Redirect ist geprüft. Der Klick im Consent-Screen ist noch offen, de
 - Fehler: keine in den Tests.
 - Kosten: 0.
 - Blocker: `BLOCKIERT` für OAuth und einen echten Webhook, solange keine Meta-App existiert. Scope-Differenz bleibt offen, siehe unten.
-- Nächste Aktion: Meta-App, Redirect `{ORIGIN}/api/instagram/callback`, Webhook `{ORIGIN}/api/webhook`.
+- Nächste Aktion: `INSTAGRAM_PROVIDER=zernio`, `ZERNIO_API_KEY` und `ZERNIO_WEBHOOK_SECRET` auf der Preview. Webhook `{PREVIEW}/api/zernio/webhook`, Ereignisse `comment.received`, `message.received`, `message.read`. Der Meta-Pfad bleibt der Default, solange die Variable nicht gesetzt ist.
 
 ### 5 Worker — IN ARBEIT
 
@@ -115,4 +115,4 @@ Der Google-Redirect ist geprüft. Der Klick im Consent-Screen ist noch offen, de
 
 ## Wiederaufnahme
 
-Preview `75b0c75` ist READY. Google-Redirect ist geprüft. Nächster Schritt: Meta-App. Redirect `https://passivreply-git-cursor-passivre-66b298-oskars-projects-9732db4b.vercel.app/api/instagram/callback`, Webhook dieselbe Origin plus `/api/webhook`. Nichts nach Production deployen und nichts mergen ohne Freigabe.
+Zernio ist der vorgesehene Instagram-Weg. Webhook-Pfad: `/api/zernio/webhook`. In Zernio abonnieren: `comment.received`, `message.received`, `message.read`. Signatur-Header `X-Zernio-Signature`, Geheimnis `ZERNIO_WEBHOOK_SECRET`. Fallback: `GET /api/cron/zernio-comments` mit `Authorization: Bearer CRON_SECRET`. In den Einstellungen «Instagram verbinden», sobald `INSTAGRAM_PROVIDER=zernio` und `ZERNIO_API_KEY` auf der Preview stehen. Der Meta-Pfad bleibt bei leerer Variable. Nichts nach Production deployen und nichts mergen ohne Freigabe.
