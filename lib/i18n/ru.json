@@ -309,6 +309,7 @@
   "Sending…": "Отправляем…",
   "Sends": "Отправки",
   "Sent": "Отправлено",
+  "Simulated": "Симуляция",
   "Sent replies": "Отправленные ответы",
   "Sent replies and tracked clicks by day.": "Отправленные ответы и переходы по дням.",
   "Sent right after the link.": "Отправляется сразу после ссылки.",
@@ -468,5 +469,15 @@
   "{name} Campaign Report": "Отчёт по кампании «{name}»",
   "{type} post": "Пост {type}",
   "”": "»",
-  "← Campaigns": "← Кампании"
+  "← Campaigns": "← Кампании",
+  "Keyword rule": "Правило слова",
+  "Exact match": "Точно",
+  "Whole word": "Слово целиком",
+  "Contains": "Содержит",
+  "Cooldown in minutes": "Пауза в минутах",
+  "Test mode, no message is sent": "Тестовый режим, сообщение не уходит",
+  "Contacts": "Контакты",
+  "Setup": "Настройка",
+  "Administration": "Администрирование",
+  "Help": "Справка"
 }

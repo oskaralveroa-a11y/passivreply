@@ -33,6 +33,8 @@ export interface ProcessCommentJob {
   // Set when the comment came from an ad: the organic post the ad was made
   // from. Campaigns are bound to that post, so both ids have to be matched.
   originalMediaId?: string;
+  /** ISO timestamp of the comment, used for the 7-day private-reply window. */
+  commentedAt?: string;
   requeueAttempt?: number;
   // Set when pacing (COMMENT_DM_MAX_PER_HOUR) held the comment: the send slot
   // it was scheduled for, in ms since epoch. Arriving at it sends right away.
@@ -85,6 +87,10 @@ export type DmQueueJob =
   | ProcessPostbackJob
   | ProcessFollowUpJob
   | ProcessMessageJob;
+
+export function commentJobId(instagramAccountId: string, commentId: string): string {
+  return `comment_${instagramAccountId}_${commentId}`;
+}
 
 export const POSTBACK_JOB_NAME = "process-postback";
 export const FOLLOWUP_JOB_NAME = "process-followup";

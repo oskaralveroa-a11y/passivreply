@@ -45,7 +45,7 @@ worker + Postgres + Redis) are covered in [setup.md](setup.md).
 | Piece | Service | Free tier |
 | --- | --- | --- |
 | Web app | Vercel (Hobby) | Free |
-| PostgreSQL | Neon | Free (~0.5 GB) |
+| PostgreSQL | Supabase Free, Projekt `passivreply` (`dmfbjfsjockziuwykphp`, eu-central-2). Neon bleibt Alternative. | Free, pausiert nach einer ruhigen Woche |
 | Redis | Redis Cloud (Essentials) | Free (30 MB, TCP) |
 | Worker (24/7) | Oracle Cloud "Always Free" VM (VM.Standard.E2.1.Micro, Ubuntu 22.04, kept alive with `pm2`) | Free forever |
 | Login email | Resend | Free (3k emails/mo) |

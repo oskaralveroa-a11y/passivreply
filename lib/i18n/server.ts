@@ -4,5 +4,8 @@ import { createI18n, LOCALE_COOKIE, resolveLocale } from "./index";
 
 export const getI18n = cache(async () => {
   const cookieStore = await cookies();
-  return createI18n(resolveLocale(cookieStore.get(LOCALE_COOKIE)?.value));
+  const raw = cookieStore.get(LOCALE_COOKIE)?.value;
+  // PassivReply speaks German unless a person picked another language.
+  if (!raw) return createI18n("de-CH");
+  return createI18n(resolveLocale(raw));
 });

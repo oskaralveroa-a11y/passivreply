@@ -1,5 +1,5 @@
 {
-  "name": "openreply",
+  "name": "passivreply",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -10,9 +10,10 @@
     "lint": "eslint",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
-    "worker": "tsx worker/dm-worker.ts",
+    "worker": "DATABASE_CONNECTION=session tsx worker/dm-worker.ts",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "seed:examples": "tsx scripts/seed-example-campaigns.ts"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.2",

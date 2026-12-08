@@ -42,6 +42,17 @@ describe("tracked link messages", () => {
     ).toBe("Hey Maya, grab it here: https://manychat-alternative.com/r/abc123");
   });
 
+  it("treats {name} as the commenter name", () => {
+    expect(
+      renderMessageWithTracking({
+        message: "Hey {name}, hier ist dein Link: {link}",
+        commenterName: "@ada",
+        trackedLinks: [{ slug: "abc123", destinationUrl: "https://wonderl.ink/@passivstrategie1" }],
+        baseUrl: "https://passivreply.example",
+      })
+    ).toBe("Hey ada, hier ist dein Link: https://passivreply.example/r/abc123");
+  });
+
   it("can replace a raw destination URL when the placeholder is missing", () => {
     expect(
       renderMessageWithTracking({

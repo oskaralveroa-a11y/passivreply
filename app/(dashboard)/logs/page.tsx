@@ -38,6 +38,7 @@ const STATUS_FILTERS = [
   "SKIPPED_RATE_LIMIT",
   "SKIPPED_PLAN_LIMIT",
   "SKIPPED_DEDUP",
+  "SIMULATED",
 ];
 
 export default function LogsPage() {
@@ -184,6 +185,11 @@ export default function LogsPage() {
                     </td>
                     <td className="px-4 py-4 sm:px-6">
                       <StatusBadge status={log.status} />
+                      {log.errorMessage && (
+                        <span className="mt-1 block max-w-xs whitespace-pre-wrap text-xs text-muted">
+                          {log.errorMessage}
+                        </span>
+                      )}
                     </td>
                     <td className="px-4 py-4 text-muted whitespace-nowrap sm:px-6">
                       {new Date(log.createdAt).toLocaleString(locale, {

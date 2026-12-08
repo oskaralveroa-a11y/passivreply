@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createI18n, resolveLocale } from "../lib/i18n";
+import deCH from "../lib/i18n/de-CH.json";
 import es from "../lib/i18n/es.json";
 import ptBR from "../lib/i18n/pt-BR.json";
 import ru from "../lib/i18n/ru.json";
@@ -14,6 +15,7 @@ describe("interface translations", () => {
     expect(resolveLocale("pt-BR")).toBe("pt-BR");
     expect(resolveLocale("ru")).toBe("ru");
     expect(resolveLocale("es")).toBe("es");
+    expect(resolveLocale("de-CH")).toBe("de-CH");
   });
 
   it("renders both interface languages from the same keys", () => {
@@ -55,11 +57,12 @@ describe("interface translations", () => {
   it("has complete, plain-text translations with matching interpolation fields", () => {
     const placeholders = (text: string) =>
       [...text.matchAll(/\{(\w+)\}/g)].map((match) => match[1]).sort();
-    for (const catalog of [zhTW, ptBR, ru, es]) {
+    for (const catalog of [deCH, zhTW, ptBR, ru, es]) {
       for (const [source, translation] of Object.entries(catalog)) {
         expect(translation.trim(), source).not.toBe("");
         expect(placeholders(translation), source).toEqual(placeholders(source));
         expect(source, source).not.toMatch(/&(?:[a-z]+|#\d+);/i);
+        expect(translation, source).not.toMatch(/ß/);
       }
     }
   });
@@ -101,6 +104,12 @@ describe("interface translations", () => {
       ru["Active"],
       "CUSTOM_STATUS",
     ]);
+  });
+
+  it("keeps the Swiss German catalog on exactly the same keys", () => {
+    expect(Object.keys(deCH).sort()).toEqual(Object.keys(zhTW).sort());
+    expect(createI18n("de-CH").t("Campaigns")).toBe("Kampagnen");
+    expect(createI18n("de-CH").t("Contacts")).toBe("Kontakte");
   });
 
   it("keeps the Spanish catalog on exactly the same keys", () => {

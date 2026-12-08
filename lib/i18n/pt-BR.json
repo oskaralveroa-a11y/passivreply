@@ -309,6 +309,7 @@
   "Sending…": "Enviando…",
   "Sends": "Envios",
   "Sent": "Enviada",
+  "Simulated": "Simulado",
   "Sent replies": "Respostas enviadas",
   "Sent replies and tracked clicks by day.": "Respostas enviadas e cliques rastreados por dia.",
   "Sent right after the link.": "Enviada logo após o link.",
@@ -468,5 +469,15 @@
   "{name} Campaign Report": "Relatório da campanha {name}",
   "{type} post": "Publicação {type}",
   "”": "”",
-  "← Campaigns": "← Campanhas"
+  "← Campaigns": "← Campanhas",
+  "Keyword rule": "Regra da palavra",
+  "Exact match": "Exata",
+  "Whole word": "Palavra inteira",
+  "Contains": "Contém",
+  "Cooldown in minutes": "Pausa em minutos",
+  "Test mode, no message is sent": "Modo de teste, nada é enviado",
+  "Contacts": "Contatos",
+  "Setup": "Configuração",
+  "Administration": "Administração",
+  "Help": "Ajuda"
 }

@@ -5,11 +5,38 @@ const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
 };
 
-function createPrismaClient() {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    throw new Error("DATABASE_URL environment variable is required");
+function databaseUrlForThisProcess(): string {
+  const pooled = process.env.DATABASE_URL;
+  const direct = process.env.DIRECT_URL;
+  // The worker is one long-lived process. Session or direct (port 5432) is the
+  // right Supabase endpoint for it. Vercel keeps DATABASE_URL on the
+  // transaction pooler (port 6543).
+  if (process.env.DATABASE_CONNECTION === "session" && direct) return direct;
+  if (pooled) return pooled;
+  if (direct) return direct;
+  throw new Error("DATABASE_URL environment variable is required");
+}
+
+/**
+ * node-pg treats sslmode=require as verify-full unless uselibpqcompat=true.
+ * Supabase's pooler then fails in Node with
+ * "self-signed certificate in certificate chain". libpq's require still
+ * encrypts and skips that chain check. Prisma Migrate uses its own client
+ * and is unaffected.
+ */
+export function withLibpqSslCompat(connectionString: string): string {
+  if (!/(?:^|[?&])sslmode=require(?:&|$)/.test(connectionString)) {
+    return connectionString;
   }
+  if (/(?:^|[?&])uselibpqcompat=true(?:&|$)/.test(connectionString)) {
+    return connectionString;
+  }
+  const joiner = connectionString.includes("?") ? "&" : "?";
+  return `${connectionString}${joiner}uselibpqcompat=true`;
+}
+
+function createPrismaClient() {
+  const databaseUrl = withLibpqSslCompat(databaseUrlForThisProcess());
 
   // Without an explicit cap, pg.Pool opens up to 10 connections per process and
   // the adapter was only given the connection string. On serverless every warm

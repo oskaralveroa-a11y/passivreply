@@ -2,73 +2,51 @@ import type { Metadata } from "next";
 import LegalShell from "@/components/legal-shell";
 
 export const metadata: Metadata = {
-  title: "Privacy Policy - OpenReply",
-  description:
-    "How OpenReply handles Instagram account data, webhook payloads, billing data, and customer campaign information.",
+  title: "Datenschutz — PassivReply",
+  description: "Entwurf der Datenschutzerklärung für PassivReply, Schweizer DSG.",
 };
 
 export default function PrivacyPage() {
   return (
     <LegalShell
-      title="Privacy Policy"
-      description="OpenReply helps businesses send Meta-compliant private replies when people comment on connected Instagram posts or reels."
-      updatedAt="May 24, 2026"
+      title="Datenschutz"
+      description="Entwurf für den Betrieb durch [BETREIBER_NAME], [ADRESSE], Schweiz. Kontakt: [KONTAKT_EMAIL]. Gilt für die selbst gehostete Instanz, nicht als Muster für fremde Marken."
+      updatedAt="8. Dezember 2026"
     >
       <section>
-        <h2 className="text-xl font-bold text-white">Data We Collect</h2>
+        <h2 className="text-2xl font-semibold">Verantwortliche Stelle</h2>
         <p className="mt-3">
-          We collect account email addresses for authentication, workspace and
-          billing metadata, connected Instagram account identifiers, encrypted
-          Instagram access tokens, campaign settings, webhook payloads,
-          comments needed to process campaigns, delivery logs, and operational
-          diagnostics.
+          [BETREIBER_NAME], [STRASSE], [PLZ] [ORT], Schweiz. E-Mail [KONTAKT_EMAIL]. Diese Angaben sind Platzhalter und vor der Veröffentlichung zu ersetzen.
         </p>
       </section>
-
       <section>
-        <h2 className="text-xl font-bold text-white">How We Use Data</h2>
+        <h2 className="text-2xl font-semibold">Welche Daten</h2>
         <p className="mt-3">
-          We use this data to authenticate users, connect Instagram
-          integrations, match comment keywords, send private replies through the
-          official Meta APIs, prevent duplicate sends, troubleshoot failures,
-          and protect the service.
+          Konto: Name, E-Mail und Profilbild aus Google (openid, email, profile) oder aus dem optionalen E-Mail-Login. Workspace, Mitgliedschaften, Rollen. Instagram über die eigene Meta-App: professionelle Konto-ID, Benutzername, verschlüsseltes Zugangs-Token, Ablauf. Instagram über Zernio: Zernio-Konto-ID, Benutzername und Profilbild, ohne Zugangs-Token in PassivReply. Kampagnen, Schlüsselwörter, Nachrichtentexte. Kommentare, die eine Regel prüfen: Kommentar-ID, Text, Instagram-ID und Anzeigename der Person, Zeitpunkt. Zustellstatus, technische Fehler ohne Token. Optional Klicks auf selbst gehostete HTTPS-Weiterleitungen, ohne personenbezogene Parameter in der Zieladresse.
         </p>
       </section>
-
       <section>
-        <h2 className="text-xl font-bold text-white">Instagram And Meta Data</h2>
+        <h2 className="text-2xl font-semibold">Zwecke</h2>
         <p className="mt-3">
-          OpenReply does not ask for Instagram passwords, scrape Instagram, or
-          use browser automation. Instagram tokens are encrypted at rest and are
-          used only to perform actions authorized by the connected business
-          account.
+          Anmeldung, Zuordnung zum Workspace, Versand einer privaten Antwort auf einen passenden Kommentar, Nachweis der Zustellung, Missbrauchsabwehr, Opt-out. Keine automatische Anmeldung für einen Newsletter. Eine externe Seite mit eigenem Formular holt eine eigene Einwilligung ein.
         </p>
       </section>
-
       <section>
-        <h2 className="text-xl font-bold text-white">Subprocessors</h2>
+        <h2 className="text-2xl font-semibold">Dienstleister</h2>
         <p className="mt-3">
-          The production service may use hosting, database, Redis queue, email,
-          and observability providers such as Vercel, Railway, PostgreSQL,
-          Redis, and Resend. These providers process data only as needed to run
-          the service.
+          Vorgesehen, sobald der Betreiber sie einsetzt: Vercel (Web, API, OAuth, Webhooks), Supabase (PostgreSQL), Redis (Warteschlange), ein eigener Worker auf einer VM, Google (Login). Instagram läuft entweder über eine eigene Meta-App oder über Zernio. Ist Zernio eingeschaltet, fliessen Kommentare, Direktnachrichten und die Kontoverbindung durch Zernio als Auftragsbearbeiter. PassivReply speichert in diesem Modus kein Instagram-Token. Meta bleibt verfügbar, wenn der Schalter auf meta steht. Optional Resend oder ein eigener SMTP-Server für den E-Mail-Login. Auftragsbearbeitung und Übermittlung ins Ausland sind vor dem Produktivbetrieb zu prüfen, auch mit Blick auf das Schweizer DSG und, soweit anwendbar, die DSGVO.
         </p>
       </section>
-
       <section>
-        <h2 className="text-xl font-bold text-white">Retention And Deletion</h2>
+        <h2 className="text-2xl font-semibold">Aufbewahrung</h2>
         <p className="mt-3">
-          Customers can disconnect Instagram from settings, which removes the
-          stored Instagram connection and stops campaigns. For account or data
-          deletion, follow the Data Deletion page linked from the footer.
+          Vorschlag, der Betreiber entscheidet: rohe Webhook-Ereignisse 30 Tage, technische Logs 30 Tage, Kontakte solange die Kampagne sie braucht oder bis Opt-out und Löschung. Backups können länger bestehen, bis die Aufbewahrungsfrist des Backups abläuft.
         </p>
       </section>
-
       <section>
-        <h2 className="text-xl font-bold text-white">Contact</h2>
+        <h2 className="text-2xl font-semibold">Rechte</h2>
         <p className="mt-3">
-          For privacy questions, contact the repository owner through GitHub or
-          the support email configured for the hosted OpenReply service.
+          Auskunft, Berichtigung, Löschung, Herausgabe und Widerspruch nach dem anwendbaren Recht. Anfragen an [KONTAKT_EMAIL]. Die Seite Datenlöschung beschreibt den Weg, auch den Meta Data Deletion Callback. Abmeldung im Kommentar mit STOP, STOPP, ABMELDEN oder UNSUBSCRIBE.
         </p>
       </section>
     </LegalShell>

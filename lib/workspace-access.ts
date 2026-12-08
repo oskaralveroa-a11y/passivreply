@@ -1,7 +1,6 @@
+import { getActiveWorkspaceForUser } from "@/lib/active-workspace";
 import type { Workspace, WorkspaceRole } from "@/app/generated/prisma/client";
 import { getCurrentUserId } from "@/lib/auth";
-import { prisma } from "@/lib/db/client";
-import { ensureWorkspaceForUser } from "@/lib/workspace";
 
 export type WorkspaceContext = {
   userId: string;
@@ -11,6 +10,7 @@ export type WorkspaceContext = {
 };
 
 const ROLE_ORDER: Record<WorkspaceRole, number> = {
+  VIEWER: 0,
   MEMBER: 1,
   ADMIN: 2,
   OWNER: 3,
@@ -31,44 +31,21 @@ export function canManageBilling(role: WorkspaceRole) {
   return role === "OWNER";
 }
 
+/** Viewers can open the workspace. Exports require a member or higher. */
+export function canExportWorkspaceData(role: WorkspaceRole) {
+  return hasWorkspaceRole(role, "MEMBER");
+}
+
 export async function getCurrentWorkspaceContext(): Promise<WorkspaceContext | null> {
   const userId = await getCurrentUserId();
   if (!userId) return null;
 
-  const membership = await prisma.workspaceMember.findFirst({
-    where: { userId },
-    include: { workspace: true },
-    orderBy: { createdAt: "asc" },
-  });
-
-  if (membership) {
-    return {
-      userId,
-      workspaceId: membership.workspaceId,
-      workspace: membership.workspace,
-      role: membership.role,
-    };
-  }
-
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { email: true },
-  });
-  const workspace = await ensureWorkspaceForUser(userId, user?.email);
-  const createdMembership = await prisma.workspaceMember.findUnique({
-    where: {
-      workspaceId_userId: {
-        workspaceId: workspace.id,
-        userId,
-      },
-    },
-  });
-
+  const active = await getActiveWorkspaceForUser(userId);
   return {
     userId,
-    workspaceId: workspace.id,
-    workspace,
-    role: createdMembership?.role ?? "OWNER",
+    workspaceId: active.workspace.id,
+    workspace: active.workspace,
+    role: active.role,
   };
 }
 

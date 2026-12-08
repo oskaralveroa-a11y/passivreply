@@ -7,6 +7,7 @@
  */
 
 import LanguageSwitcher from "@/components/language-switcher";
+import WorkspaceSwitcher, { type WorkspaceOption } from "@/components/workspace-switcher";
 import { useI18n } from "@/lib/i18n/provider";
 import Link from "next/link";
 import Image from "next/image";
@@ -19,6 +20,10 @@ const navItems = [
   { label: "Inbox", href: "/inbox" },
   { label: "Campaigns", href: "/campaigns" },
   { label: "DM Logs", href: "/logs" },
+  { label: "Contacts", href: "/contacts" },
+  { label: "Setup", href: "/onboarding" },
+  { label: "Help", href: "/help" },
+  { label: "Administration", href: "/admin" },
   { label: "Settings", href: "/settings" },
   { label: "API & MCP", href: "/integrations" },
   { label: "Diagnostics", href: "/diagnostics" },
@@ -28,12 +33,18 @@ interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
   workspaceName: string;
+  workspaces: WorkspaceOption[];
+  activeWorkspaceId: string;
+  canCreateWorkspace: boolean;
 }
 
 export default function Sidebar({
   isOpen,
   onClose,
   workspaceName,
+  workspaces,
+  activeWorkspaceId,
+  canCreateWorkspace,
 }: SidebarProps) {
   const { t } = useI18n();
   const pathname = usePathname();
@@ -93,8 +104,12 @@ export default function Sidebar({
         </nav>
 
         <div className="px-5 py-4 border-t border-border">
+          <WorkspaceSwitcher
+            workspaces={workspaces.length > 0 ? workspaces : [{ id: activeWorkspaceId, name: workspaceName, role: "OWNER" }]}
+            activeWorkspaceId={activeWorkspaceId}
+            canCreate={canCreateWorkspace}
+          />
           <div className="mb-4"><LanguageSwitcher /></div>
-          <p className="text-sm text-foreground truncate">{workspaceName}</p>
           <p className="text-xs text-muted">{t("Self-hosted")}</p>
           <a
             href={zernioLink({ placement: "sidebar" })}

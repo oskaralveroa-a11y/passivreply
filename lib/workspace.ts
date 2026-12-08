@@ -1,5 +1,7 @@
 import { prisma } from "@/lib/db/client";
 import type { Workspace, WorkspaceRole } from "@/app/generated/prisma/client";
+import { isPlatformOwnerEmail } from "@/lib/registration-policy";
+import { workspaceNameForNewUser } from "@/lib/workspace-policy";
 
 function normalizeInviteEmail(email: string) {
   return email.trim().toLowerCase();
@@ -79,7 +81,11 @@ export async function ensureWorkspaceForUser(
     return existingMembership.workspace;
   }
 
-  const workspaceName = email ? `${email.split("@")[0]}'s workspace` : "My workspace";
+  const workspaceName = workspaceNameForNewUser({
+    email,
+    isPlatformOwner: isPlatformOwnerEmail(email),
+    defaultName: process.env.DEFAULT_WORKSPACE_NAME,
+  });
 
   return prisma.workspace.create({
     data: {

@@ -40,6 +40,9 @@ import {
   type InstagramContext,
 } from "@/lib/instagram/provider";
 import { matchKeywords } from "@/lib/utils/keyword-matcher";
+import { loadSendBlock, resolveMatchMode } from "@/lib/send-policy";
+import { enqueueDeadLetter } from "@/lib/queue/dlq";
+import { backoffDelayMs } from "@/lib/queue/backoff";
 import {
   ACCOUNT_BLOCK_PAUSE_MS,
   pauseDMSends,
@@ -64,8 +67,6 @@ import { TRACKED_LINK_ORDER } from "@/lib/tracking/link-order";
 import { hashRecipientId } from "@/lib/tracking/server";
 
 import { ZernioApiError } from "@/lib/zernio/client";
-
-const BACKOFF_DELAYS = [5 * 60 * 1000, 15 * 60 * 1000, 45 * 60 * 1000];
 
 // How long to wait before re-checking a follow that came back false: one
 // delay per re-check, each counted from the previous check.
@@ -98,7 +99,7 @@ const FOLLOW_RECHECK_TOTAL_MS = FOLLOW_RECHECK_DELAYS_MS.reduce(
  * has reached the recipient — observed in production: a user tapped the reply's
  * button 30 seconds after a send this worker had already marked FAILED. Logging
  * that as a plain failure is harmful twice over: the job is retried (up to
- * BACKOFF_DELAYS.length times, each retry another copy in the same inbox), and
+ * three times, each retry another copy in the same inbox), and
  * the comment never satisfies the reconciler's "handled" test, so every sweep
  * re-enqueues it for the whole lookback window. Together that sent one person
  * dozens of identical DMs.
@@ -437,15 +438,58 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
 
   for (const automation of automations) {
     // "Any word" campaigns fire on every comment; otherwise require a keyword hit.
-    const matchResult = automation.matchAnyWord
-      ? { matched: true, matchedKeyword: null }
-      : matchKeywords(
-          commentText,
-          automation.keywords,
-          automation.wholeWordMatch
-        );
+    const keywordMode = resolveMatchMode(automation);
+    const matchResult =
+      keywordMode === "any"
+        ? { matched: true, matchedKeyword: null }
+        : matchKeywords(
+            commentText,
+            automation.keywords,
+            keywordMode !== "contains",
+            keywordMode
+          );
 
     if (!matchResult.matched) {
+      continue;
+    }
+
+    // Defence in depth: the parser already drops the account's own comments.
+    if (commenterId === instagramAccountId) {
+      continue;
+    }
+
+    const block = await loadSendBlock(prisma as never, {
+      workspaceId: automation.workspaceId,
+      commenterId,
+      commentText,
+      isActive: automation.isActive,
+      testMode: Boolean(automation.testMode),
+      cooldownMinutes: automation.cooldownMinutes ?? 0,
+      commentedAt: job.data.commentedAt ? new Date(job.data.commentedAt) : null,
+    });
+    if (block && block !== "SKIPPED_PAUSED") {
+      await prisma.dmLog.upsert({
+        where: {
+          automationId_commentId: { automationId: automation.id, commentId },
+        },
+        create: {
+          workspaceId: automation.workspaceId,
+          automationId: automation.id,
+          instagramAccountId: automation.instagramAccountId,
+          commenterId,
+          commenterName,
+          commentText,
+          commentId,
+          matchedKeyword: matchResult.matchedKeyword,
+          status: block,
+          errorMessage: block,
+        },
+        update: {
+          status: block,
+          errorMessage: block,
+          matchedKeyword: matchResult.matchedKeyword,
+        },
+      });
       continue;
     }
 
@@ -557,22 +601,26 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
       update: {},
     });
 
-    // Public reply leg — decoupled from the DM and posted first so a DM failure
-    // (e.g. a non-follower whose messaging is restricted) never suppresses it.
-    // Idempotent across retries via publicReplySentAt.
-    const replyPool =
-      automation.publicReplyMessages.length > 0
-        ? automation.publicReplyMessages
-        : automation.publicReplyMessage
-          ? [automation.publicReplyMessage]
-          : [];
-    if (
-      automation.publicReplyEnabled &&
-      replyPool.length > 0 &&
-      !existingLog?.publicReplySentAt &&
-      !existingLog?.publicReplyDeliveryUnconfirmed &&
-      await claimCommentDelivery(automation.id, commentId, "public")
-    ) {
+    // Public reply only after a confirmed private reply. Chapter 12: the
+    // optional comment under the post goes out only when the DM was actually
+    // delivered. An unconfirmed or failed DM does not get a public reply.
+    // A later pass can still post it when this log is already SENT.
+    const deliverPublicReply = async () => {
+      const replyPool =
+        automation.publicReplyMessages.length > 0
+          ? automation.publicReplyMessages
+          : automation.publicReplyMessage
+            ? [automation.publicReplyMessage]
+            : [];
+      if (
+        !automation.publicReplyEnabled ||
+        replyPool.length === 0 ||
+        existingLog?.publicReplySentAt ||
+        existingLog?.publicReplyDeliveryUnconfirmed ||
+        !(await claimCommentDelivery(automation.id, commentId, "public"))
+      ) {
+        return;
+      }
       try {
         const chosen = replyPool[Math.floor(Math.random() * replyPool.length)];
         const publicReply = renderMessageWithTracking({
@@ -609,10 +657,13 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           })
           .catch(() => {});
       }
+    };
+
+    if (alreadyDmd) {
+      await deliverPublicReply();
     }
 
-    // DM already sent on an earlier pass; the public reply retry above was all
-    // this run needed. Don't re-send the DM.
+    // DM already sent on an earlier pass. Don't re-send the DM.
     if (!needsDm || dmDeferred) continue;
 
     // Meta allows exactly ONE private reply per comment, ever — across every
@@ -863,6 +914,7 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           formatError(recordError)
         )
       );
+      await deliverPublicReply();
     } catch (error) {
       const sendError = classifySendError(error);
       // Retain reservations if the provider may have delivered the message.
@@ -1788,8 +1840,7 @@ export function createDMWorker(): Worker<DmQueueJob> {
     connection: getRedisConnection(),
     concurrency: 5,
     settings: {
-      backoffStrategy: (attemptsMade: number) =>
-        BACKOFF_DELAYS[Math.min(attemptsMade - 1, BACKOFF_DELAYS.length - 1)],
+      backoffStrategy: (attemptsMade: number) => backoffDelayMs(attemptsMade),
     },
   });
 
@@ -1803,6 +1854,12 @@ export function createDMWorker(): Worker<DmQueueJob> {
       err.message
     );
     void recordWorkerFailure(job, err);
+    const maxAttempts = job?.opts?.attempts ?? 3;
+    if (job && (job.attemptsMade ?? 0) >= maxAttempts) {
+      void enqueueDeadLetter(job, err).catch((dlqError) => {
+        console.error("[DM Worker] Dead-letter enqueue failed:", formatError(dlqError));
+      });
+    }
   });
 
   worker.on("error", (err) => {

@@ -1,15 +1,52 @@
+import { createHash } from "node:crypto";
 import { prisma } from '@/lib/db/client';
-import { getDMQueue, MESSAGE_JOB_NAME, POSTBACK_JOB_NAME } from '@/lib/queue/client';
+import { commentJobId, getDMQueue, MESSAGE_JOB_NAME, POSTBACK_JOB_NAME } from '@/lib/queue/client';
+import { processingMode } from '@/lib/processing-mode';
+import { deliverCommentInline, deliverMessageInline } from '@/lib/zernio/inline-deliver';
 import { parseCommentEvents, parseMessageEvents, parsePostbackEvents, parseReadEvents } from '@/lib/meta/webhook';
 import { Prisma, type InstagramProvider } from '@/app/generated/prisma/client';
 
 const OPENING_DM_READ_FALLBACK_DELAY_MS = 5 * 60 * 1000;
 type InstagramPayload = Parameters<typeof parseCommentEvents>[0];
 
-export async function processInstagramWebhook({ payload: incoming, provider, workspaceId }: {
-  payload: InstagramPayload; provider: InstagramProvider; workspaceId?: string;
+export async function processInstagramWebhook({ payload: incoming, provider, workspaceId, source = "WEBHOOK" }: {
+  payload: InstagramPayload; provider: InstagramProvider; workspaceId?: string; source?: "WEBHOOK" | "POLLING";
 }) {
   if (incoming.object !== 'instagram' || !Array.isArray(incoming.entry)) return;
+
+  const dedupKey = createHash("sha256")
+    .update(`${provider}:${JSON.stringify(incoming)}`)
+    .digest("hex");
+  let webhookEvent;
+  try {
+    webhookEvent = await prisma.webhookEvent.create({
+      data: {
+        dedupKey,
+        object: String(incoming.object),
+        payload: incoming as unknown as Prisma.InputJsonValue,
+        ...(workspaceId ? { workspaceId } : {}),
+        status: "PENDING",
+      },
+    });
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: string }).code === "P2002"
+    ) {
+      const existing = await prisma.webhookEvent.findUnique({ where: { dedupKey } });
+      if (!existing || existing.status !== "FAILED") return;
+      webhookEvent = await prisma.webhookEvent.update({
+        where: { id: existing.id },
+        data: { status: "PENDING", errorMessage: null },
+      });
+    } else {
+      throw error;
+    }
+  }
+  if (!webhookEvent) return;
+
   const accounts = await prisma.instagramAccount.findMany({
     where: { instagramId: { in: incoming.entry.map(e => e.id) }, provider, ...(workspaceId ? { workspaceId } : {}) },
     select: { id: true, instagramId: true, workspaceId: true },
@@ -17,30 +54,43 @@ export async function processInstagramWebhook({ payload: incoming, provider, wor
   const accountMap = new Map(accounts.map(a => [a.instagramId, a]));
   const allowed = new Set(accountMap.keys());
   const payload = { ...incoming, entry: incoming.entry.filter(e => allowed.has(e.id)) };
-  if (!payload.entry.length) return;
-  const webhookEvent = await prisma.webhookEvent.create({
-    data: {
-      object:
-        typeof payload === "object" && payload && "object" in payload
-          ? String(payload.object)
-          : null,
-      payload: payload as unknown as Prisma.InputJsonValue,
-      ...(workspaceId ? { workspaceId } : {}),
-      status: "PENDING",
-    },
-  });
+  if (!payload.entry.length) {
+    await prisma.webhookEvent.update({
+      where: { id: webhookEvent.id },
+      data: {
+        status: "PROCESSED",
+        processedAt: new Date(),
+        errorMessage: "No connected Instagram account for this event",
+      },
+    });
+    return;
+  }
 
   try {
     const commentEvents = parseCommentEvents(
       payload as Parameters<typeof parseCommentEvents>[0]
     );
-    const queue = getDMQueue();
+    const inline = processingMode() === "inline";
+    const queue = inline ? null : getDMQueue();
 
     for (const event of commentEvents) {
       const account = accountMap.get(event.instagramAccountId);
       if (!account) continue;
+      if (inline) {
+        await deliverCommentInline({
+          instagramId: event.instagramAccountId,
+          commentId: event.commentId,
+          commentText: event.commentText,
+          commenterId: event.commenterId,
+          commenterName: event.commenterName,
+          mediaId: event.mediaId,
+          originalMediaId: event.originalMediaId,
+          commentedAt: event.commentedAt,
+        });
+        continue;
+      }
 
-      await queue.add(
+      await queue!.add(
         "process-comment",
         {
           instagramAccountId: event.instagramAccountId,
@@ -51,10 +101,11 @@ export async function processInstagramWebhook({ payload: incoming, provider, wor
           commenterName: event.commenterName,
           mediaId: event.mediaId,
           originalMediaId: event.originalMediaId,
-          source: "WEBHOOK",
+          commentedAt: event.commentedAt,
+          source,
         },
         {
-          jobId: `comment_${event.instagramAccountId}_${event.commentId}`,
+          jobId: commentJobId(event.instagramAccountId, event.commentId),
         }
       );
 
@@ -72,6 +123,7 @@ export async function processInstagramWebhook({ payload: incoming, provider, wor
     );
 
     for (const event of postbackEvents) {
+      if (!queue) continue;
       await queue.add(
         POSTBACK_JOB_NAME,
         {
@@ -100,7 +152,16 @@ export async function processInstagramWebhook({ payload: incoming, provider, wor
       const account = accountMap.get(event.instagramAccountId);
       if (!account) continue;
 
-      await queue.add(
+      if (inline) {
+        await deliverMessageInline({
+          instagramId: event.instagramAccountId,
+          messageId: event.messageId,
+          messageText: event.messageText,
+          senderId: event.senderId,
+        });
+        continue;
+      }
+      await queue!.add(
         MESSAGE_JOB_NAME,
         {
           instagramAccountId: event.instagramAccountId,
@@ -163,6 +224,7 @@ export async function processInstagramWebhook({ payload: incoming, provider, wor
         if (scheduledAutomationIds.has(automation.id)) continue;
         scheduledAutomationIds.add(automation.id);
 
+        if (!queue) continue;
         await queue.add(
           POSTBACK_JOB_NAME,
           {

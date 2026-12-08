@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentWorkspaceId } from "@/lib/auth";
+import { getWorkspaceInstagramAccount } from "@/lib/instagram-accounts";
 import { prisma } from "@/lib/db/client";
 import {
   calculateCtr,
@@ -69,6 +70,9 @@ const createAutomationSchema = z
     secondaryButtonLabel: z.string().max(20).optional().nullable(),
     isActive: z.boolean().optional().default(true),
     wholeWordMatch: z.boolean().optional().default(true),
+    matchMode: z.enum(["EXACT", "WHOLE_WORD", "CONTAINS"]).optional(),
+    cooldownMinutes: z.number().int().min(0).max(10080).optional().default(0),
+    testMode: z.boolean().optional().default(false),
   })
   // A campaign must target a specific post, any post, or the next reel.
   .refine(
@@ -116,6 +120,9 @@ const updateAutomationSchema = z.object({
   publicReplyMessages: z.array(z.string().max(1000)).max(10).optional(),
   isActive: z.boolean().optional(),
   wholeWordMatch: z.boolean().optional(),
+  matchMode: z.enum(["EXACT", "WHOLE_WORD", "CONTAINS"]).optional(),
+  cooldownMinutes: z.number().int().min(0).max(10080).optional(),
+  testMode: z.boolean().optional(),
   reportShareEnabled: z.boolean().optional(),
   // Empty string clears the tracked link; a URL updates/creates it; undefined
   // leaves it unchanged.
@@ -327,14 +334,7 @@ export async function POST(request: NextRequest) {
       where: { id: workspaceId },
       select: { id: true },
     }),
-    requestedInstagramAccountId
-      ? prisma.instagramAccount.findFirst({
-          where: { id: requestedInstagramAccountId, workspaceId },
-        })
-      : prisma.instagramAccount.findFirst({
-          where: { workspaceId },
-          orderBy: { connectedAt: "desc" },
-        }),
+    getWorkspaceInstagramAccount(workspaceId, requestedInstagramAccountId),
   ]);
 
   if (!workspace) {
@@ -416,6 +416,9 @@ export async function POST(request: NextRequest) {
         : null,
       isActive: parsed.data.isActive,
       wholeWordMatch: parsed.data.wholeWordMatch,
+      matchMode: parsed.data.matchMode,
+      cooldownMinutes: parsed.data.cooldownMinutes,
+      testMode: parsed.data.testMode,
       workspaceId,
       instagramAccountId: instagramAccount.id,
       reportShareSlug: generateReportShareSlug(),
@@ -497,10 +500,10 @@ export async function PATCH(request: NextRequest) {
     automationData.instagramAccountId !== undefined &&
     automationData.instagramAccountId !== existing.instagramAccountId
   ) {
-    const account = await prisma.instagramAccount.findFirst({
-      where: { id: automationData.instagramAccountId, workspaceId },
-      select: { id: true },
-    });
+    const account = await getWorkspaceInstagramAccount(
+      workspaceId,
+      automationData.instagramAccountId
+    );
     if (!account) {
       return NextResponse.json(
         { success: false, error: "Instagram account not found" },

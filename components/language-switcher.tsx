@@ -7,6 +7,9 @@ import { useI18n } from "@/lib/i18n/provider";
 function LanguageOptions() {
   return (
     <>
+      <option value="de-CH" lang="de-CH">
+        Deutsch
+      </option>
       <option value="en" lang="en">
         English
       </option>

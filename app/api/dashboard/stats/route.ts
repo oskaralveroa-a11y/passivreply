@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUserId, getCurrentWorkspaceId } from "@/lib/auth";
+import { linkedAccountWhere } from "@/lib/instagram-accounts";
 import { prisma } from "@/lib/db/client";
 import {
   calculateCtr,
@@ -61,7 +62,7 @@ export async function GET(request: NextRequest) {
       },
     }),
     prisma.instagramAccount.findFirst({
-      where: { workspaceId },
+      where: linkedAccountWhere(workspaceId),
       orderBy: { connectedAt: "desc" },
       select: {
         id: true,
@@ -73,7 +74,7 @@ export async function GET(request: NextRequest) {
       },
     }),
     prisma.instagramAccount.findMany({
-      where: { workspaceId },
+      where: linkedAccountWhere(workspaceId),
       orderBy: { connectedAt: "desc" },
       select: {
         id: true,

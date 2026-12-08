@@ -376,7 +376,8 @@ describe("DM Worker — Full Pipeline", () => {
     expect(mockMatchKeywords).toHaveBeenCalledWith(
       "I want the LINK!",
       ["LINK", "PRICE"],
-      true
+      true,
+      "whole_word"
     );
     expect(mockReserveWorkspaceDMSend).toHaveBeenCalledWith("workspace_123");
     expect(mockReserveDMSlot).toHaveBeenCalledWith("ig_456", 0, undefined, "comment_555");
@@ -2158,7 +2159,12 @@ it("retains the public reply claim if sending succeeded but its log write failed
   const { sendCommentReply } = await import("@/lib/meta/client");
   vi.mocked(sendCommentReply).mockResolvedValue({ id: "public-reply" });
   mockPrisma.automation.findMany.mockResolvedValue([{ ...mockAutomation, publicReplyEnabled: true, publicReplyMessages: ["Sent!"] }]);
-  mockPrisma.dmLog.update.mockRejectedValueOnce(new Error("Lost database connection after public send"));
+  mockPrisma.dmLog.update.mockImplementation(async (args: { data?: { publicReplySentAt?: Date } }) => {
+    if (args.data?.publicReplySentAt) {
+      throw new Error("Lost database connection after public send");
+    }
+    return {};
+  });
   const process = getProcessor();
   await process(createMockJob());
   expect(mockPrisma.dmLog.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ publicReplyDeliveryUnconfirmed: true }) }));
@@ -2166,4 +2172,36 @@ it("retains the public reply claim if sending succeeded but its log write failed
   await process({ ...createMockJob(), id: "next-poll" });
   expect(sendCommentReply).toHaveBeenCalledTimes(1);
   expect(mockSendPrivateReply).toHaveBeenCalledTimes(1);
+});
+
+it("posts the public reply only after the private reply is confirmed", async () => {
+  const { sendCommentReply } = await import("@/lib/meta/client");
+  const order: string[] = [];
+  mockSendPrivateReply.mockImplementation(async () => {
+    order.push("dm");
+    return { recipient_id: "r", message_id: "m" };
+  });
+  vi.mocked(sendCommentReply).mockImplementation(async () => {
+    order.push("public");
+    return { id: "public-reply" };
+  });
+  mockPrisma.automation.findMany.mockResolvedValue([{
+    ...mockAutomation,
+    publicReplyEnabled: true,
+    publicReplyMessages: ["Danke! Schau in deine Nachrichten."],
+  }]);
+  await getProcessor()(createMockJob());
+  expect(order).toEqual(["dm", "public"]);
+});
+
+it("does not post the public reply when the private reply fails", async () => {
+  const { sendCommentReply } = await import("@/lib/meta/client");
+  mockPrisma.automation.findMany.mockResolvedValue([{
+    ...mockAutomation,
+    publicReplyEnabled: true,
+    publicReplyMessages: ["Danke! Schau in deine Nachrichten."],
+  }]);
+  mockSendPrivateReply.mockRejectedValue(new Error("MetaApiError 10: permission"));
+  await expect(getProcessor()(createMockJob())).rejects.toThrow();
+  expect(sendCommentReply).not.toHaveBeenCalled();
 });

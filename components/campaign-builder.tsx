@@ -24,6 +24,7 @@ import {
   IMPORT_ACCOUNT_KEY,
   type ImportRow,
 } from "@/lib/import-queue";
+import { REPLY_TEMPLATES, replyTemplate } from "@/lib/campaigns/reply-templates";
 
 type TriggerScope = "specific" | "any" | "next";
 type MatchMode = "specific" | "any";
@@ -38,6 +39,9 @@ interface LoadedCampaign {
   keywords: string[];
   matchAnyWord: boolean;
   wholeWordMatch?: boolean;
+  matchMode?: "EXACT" | "WHOLE_WORD" | "CONTAINS" | null;
+  cooldownMinutes?: number;
+  testMode?: boolean;
   dmTriggerEnabled: boolean;
   dmMessage: string;
   openingDmEnabled: boolean;
@@ -160,9 +164,12 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
 
   const [matchMode, setMatchMode] = useState<MatchMode>("specific");
   const [keywordText, setKeywordText] = useState("");
-  const [wholeWordMatch, setWholeWordMatch] = useState(true);
+  const [keywordRule, setKeywordRule] = useState<"EXACT" | "WHOLE_WORD" | "CONTAINS">("WHOLE_WORD");
+  const [cooldownMinutes, setCooldownMinutes] = useState(0);
+  const [testMode, setTestMode] = useState(false);
   const [dmTriggerEnabled, setDmTriggerEnabled] = useState(false);
 
+  const [templateId, setTemplateId] = useState("");
   const [publicReplyEnabled, setPublicReplyEnabled] = useState(false);
   const [publicReplyMessages, setPublicReplyMessages] = useState<string[]>([""]);
 
@@ -237,9 +244,12 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
         if (!payload.success) return;
         const next: AccountOption[] = payload.data.instagramAccounts ?? [];
         setAccounts(next);
-        setSelectedAccountId(
-          (prev) => prev || payload.data.selectedInstagramAccountId || next[0]?.id || ""
-        );
+        setSelectedAccountId((prev) => {
+          if (prev && next.some((account) => account.id === prev)) return prev;
+          const preferred = payload.data.selectedInstagramAccountId;
+          if (preferred && next.some((account) => account.id === preferred)) return preferred;
+          return next[0]?.id ?? "";
+        });
       })
       .catch(() => setAccounts([]));
   }, []);
@@ -262,7 +272,15 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
         setPostUrl(c.postUrl);
         setMatchMode(c.matchAnyWord ? "any" : "specific");
         setKeywordText(c.keywords.join(", "));
-        setWholeWordMatch(c.wholeWordMatch ?? true);
+        setKeywordRule(
+          c.matchMode === "EXACT" || c.matchMode === "CONTAINS" || c.matchMode === "WHOLE_WORD"
+            ? c.matchMode
+            : c.wholeWordMatch === false
+              ? "CONTAINS"
+              : "WHOLE_WORD"
+        );
+        setCooldownMinutes(c.cooldownMinutes ?? 0);
+        setTestMode(c.testMode ?? false);
         setDmTriggerEnabled(c.dmTriggerEnabled ?? false);
         setPublicReplyEnabled(c.publicReplyEnabled);
         setPublicReplyMessages(
@@ -384,6 +402,17 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
     setPostCaption(caption ?? "");
   }
 
+  function applyReplyTemplate(id: string) {
+    setTemplateId(id);
+    const template = replyTemplate(id);
+    if (!template) return;
+    setPublicReplyEnabled(true);
+    setPublicReplyMessages([template.publicReply]);
+    setDmMessage(template.dm);
+    setLinkOpen(true);
+    setTrackedDestinationUrl((current) => current.trim() || template.link);
+  }
+
   function ensureLinkToken() {
     setDmMessage((cur) => (cur.includes("{link}") ? cur : `${cur.trim()} {link}`.trim()));
   }
@@ -411,7 +440,10 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
       pendingNextReel: triggerScope === "next",
       matchAnyWord: matchMode === "any",
       keywords: matchMode === "any" ? [] : keywords,
-      wholeWordMatch,
+      wholeWordMatch: keywordRule !== "CONTAINS",
+      matchMode: keywordRule,
+      cooldownMinutes,
+      testMode,
       dmTriggerEnabled,
       dmMessage,
       openingDmEnabled,
@@ -719,14 +751,37 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-zinc-500 focus:border-accent/40 focus:outline-none"
               />
               <p className="text-xs text-muted">{t("Use commas to separate words")}</p>
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
-                <span className="text-sm text-foreground">{t("Match part of a word")}</span>
-                <Toggle
-                  on={!wholeWordMatch}
-                  onToggle={() => setWholeWordMatch(!wholeWordMatch)}
+              <label className="block text-sm text-foreground">
+                {t("Keyword rule")}
+                <select
+                  value={keywordRule}
+                  onChange={(event) => {
+                    const value = event.target.value as "EXACT" | "WHOLE_WORD" | "CONTAINS";
+                    setKeywordRule(value);
+                  }}
+                  className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+                >
+                  <option value="EXACT">{t("Exact match")}</option>
+                  <option value="WHOLE_WORD">{t("Whole word")}</option>
+                  <option value="CONTAINS">{t("Contains")}</option>
+                </select>
+              </label>
+              <label className="block text-sm text-foreground">
+                {t("Cooldown in minutes")}
+                <input
+                  type="number"
+                  min={0}
+                  max={10080}
+                  value={cooldownMinutes}
+                  onChange={(event) => setCooldownMinutes(Number(event.target.value) || 0)}
+                  className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
                 />
+              </label>
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
+                <span className="text-sm text-foreground">{t("Test mode, no message is sent")}</span>
+                <Toggle on={testMode} onToggle={() => setTestMode(!testMode)} />
               </div>
-              {!wholeWordMatch && (
+              {keywordRule === "CONTAINS" && (
                 <p className="text-xs text-muted">
                   {t("Also fires when a keyword is part of a longer word, e.g. “link” in “links”.")}
                 </p>
@@ -756,6 +811,25 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
                 : t("A DM containing any of these words gets the same reply, no comment needed.")}
             </p>
           )}
+          <div className="space-y-2 rounded-lg border border-[#D4AF37] bg-[#1A1A1A] p-3">
+            <label htmlFor="reply-template" className="block text-sm font-semibold text-[#D4AF37]">
+              Antwortvorlage wählen
+            </label>
+            <select
+              id="reply-template"
+              value={templateId}
+              onChange={(event) => applyReplyTemplate(event.target.value)}
+              className="w-full rounded-lg border border-[#D4AF37] bg-[#1A1A1A] px-3 py-2 text-sm text-white"
+            >
+              <option value="">Keine Vorlage</option>
+              {REPLY_TEMPLATES.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.label}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-white/80">Die Texte bleiben danach editierbar.</p>
+          </div>
           <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
             <span className="text-sm text-foreground">
               {t("reply to their comments under the post")}
@@ -941,7 +1015,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
               </button>
             )}
             <p className="text-xs text-muted">
-              {"{link}"} {t("inserts the tracked link;")} {"{username}"} {t("personalizes.")}
+              {"{link}"} {t("inserts the tracked link;")} {"{name}"} und {"{username}"} {t("personalizes.")}
             </p>
           </div>
           <div className="mt-3 rounded-lg border border-border p-3">

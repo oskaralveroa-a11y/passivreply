@@ -294,6 +294,7 @@
   "Sending…": "傳送中…",
   "Sends": "傳送次數",
   "Sent": "已傳送",
+  "Simulated": "模擬",
   "Sent replies": "已傳送私訊",
   "Sent replies and tracked clicks by day.": "每日私訊傳送與連結點擊次數。",
   "Sent right after the link.": "傳送連結後立即寄出。",
@@ -468,5 +469,15 @@
   "{name} Campaign Report": "{name} 活動報表",
   "{type} post": "{type} 貼文",
   "”": "」",
-  "← Campaigns": "← 返回活動列表"
+  "← Campaigns": "← 返回活動列表",
+  "Keyword rule": "關鍵字規則",
+  "Exact match": "完全相符",
+  "Whole word": "整個詞",
+  "Contains": "包含",
+  "Cooldown in minutes": "冷卻分鐘",
+  "Test mode, no message is sent": "測試模式，不傳送訊息",
+  "Contacts": "聯絡人",
+  "Setup": "設定引導",
+  "Administration": "管理",
+  "Help": "說明"
 }

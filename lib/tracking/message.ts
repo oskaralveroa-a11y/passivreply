@@ -9,6 +9,11 @@ function trimTrailingPunctuation(url: string) {
   return url.replace(/[.,!?;:]+$/, "");
 }
 
+function personalize(message: string, commenterName?: string | null) {
+  const name = commenterName?.replace(/^@/, "").trim() || "there";
+  return message.replace(/\{(?:username|name)\}/gi, name);
+}
+
 export function extractFirstUrl(message: string): string | null {
   const match = message.match(URL_PATTERN);
   if (!match) return null;
@@ -45,8 +50,7 @@ export function renderMessageWithoutLink({
   message: string;
   commenterName?: string | null;
 }) {
-  return message
-    .replace(/\{username\}/gi, commenterName ?? "there")
+  return personalize(message, commenterName)
     .replace(/\s*\{link\}\s*/gi, " ")
     .trim();
 }
@@ -79,7 +83,7 @@ export function renderMessageWithTracking({
   baseUrl?: string;
   recipientToken?: string;
 }) {
-  let rendered = message.replace(/\{username\}/gi, commenterName ?? "there");
+  let rendered = personalize(message, commenterName);
   const primaryLink = trackedLinks?.[0];
 
   if (!primaryLink) return rendered;

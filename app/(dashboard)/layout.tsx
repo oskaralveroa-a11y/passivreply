@@ -4,7 +4,12 @@ import { redirect } from "next/navigation";
 import DashboardShell from "@/components/dashboard-shell";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db/client";
-import { ensureWorkspaceForUser } from "@/lib/workspace";
+import { getActiveWorkspaceForUser } from "@/lib/active-workspace";
+import { canCreateAdditionalWorkspace } from "@/lib/workspace-policy";
+import { zernioDryRunEnv } from "@/lib/processing-mode";
+import { linkedAccountWhere } from "@/lib/instagram-accounts";
+
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata() {
   const { t } = await getI18n();
@@ -23,12 +28,13 @@ export default async function DashboardLayout({
     redirect("/login");
   }
 
-  const workspace = await ensureWorkspaceForUser(
-    session.user.id,
-    session.user.email
-  );
+  const active = await getActiveWorkspaceForUser(session.user.id);
+  const actor = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { platformRole: true },
+  });
   const accounts = await prisma.instagramAccount.findMany({
-    where: { workspaceId: workspace.id },
+    where: linkedAccountWhere(active.workspace.id),
     orderBy: { connectedAt: "desc" },
     select: { username: true },
   });
@@ -36,9 +42,17 @@ export default async function DashboardLayout({
   return (
     <I18nProvider locale={locale}>
       <DashboardShell
-        workspaceName={workspace.name}
+        workspaceName={active.workspace.name}
+        activeWorkspaceId={active.workspace.id}
+        canCreateWorkspace={canCreateAdditionalWorkspace(actor?.platformRole)}
+        workspaces={active.memberships.map((membership) => ({
+          id: membership.workspace.id,
+          name: membership.workspace.name,
+          role: membership.role,
+        }))}
         instagramUsername={accounts[0]?.username ?? null}
         instagramAccountCount={accounts.length}
+        simulationOn={active.workspace.simulationMode || zernioDryRunEnv()}
       >
         {children}
       </DashboardShell>

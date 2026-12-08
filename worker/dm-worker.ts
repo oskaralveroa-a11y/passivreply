@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/db/client";
 import { createDMWorker } from "@/lib/queue/dm-worker";
 import { recordWorkerHeartbeat } from "@/lib/ops/worker-health";
 import { reconcileComments } from "@/lib/polling/comment-reconciler";
@@ -16,6 +17,16 @@ const POLL_INTERVAL_MS = Number(
 console.log("[DM Worker] Started");
 
 async function heartbeat() {
+  try {
+    // A Redis-only heartbeat does not count as Supabase database activity.
+    // Free projects pause after a quiet week. This probe is a real query.
+    // If it fails, the process heartbeat is still recorded so /api/health can
+    // show a live worker and a dead database as two separate checks.
+    await prisma.$queryRaw`SELECT 1`;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("[DM Worker] Database probe failed:", message);
+  }
   try {
     await recordWorkerHeartbeat({
       pid: process.pid,

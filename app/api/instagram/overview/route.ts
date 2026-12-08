@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentWorkspaceId } from "@/lib/auth";
 import { prisma } from "@/lib/db/client";
-import { getWorkspaceInstagramAccount } from "@/lib/instagram-accounts";
+import { getWorkspaceInstagramAccount, linkedAccountWhere } from "@/lib/instagram-accounts";
 import {
   getAllUserMedia,
   getMediaInsights,
@@ -217,7 +217,7 @@ export async function GET(request: NextRequest) {
     );
 
     const accounts = await prisma.instagramAccount.findMany({
-      where: { workspaceId },
+      where: linkedAccountWhere(workspaceId),
       orderBy: { connectedAt: "desc" },
       select: { id: true, username: true },
     });

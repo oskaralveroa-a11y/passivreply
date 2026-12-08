@@ -45,6 +45,8 @@ export interface WebhookCommentEvent {
    * matching has to consider it as well as mediaId.
    */
   originalMediaId?: string;
+  /** ISO time from the webhook entry, when Meta sent one. */
+  commentedAt?: string;
 }
 
 interface WebhookEntry {
@@ -154,6 +156,11 @@ export function parseCommentEvents(payload: WebhookPayload): WebhookCommentEvent
         commenterName: value.from?.username,
         mediaId,
         originalMediaId,
+        ...(typeof entry.time === "number" &&
+        entry.time >= 1_000_000_000 &&
+        entry.time <= 4_000_000_000
+          ? { commentedAt: new Date(entry.time * 1000).toISOString() }
+          : {}),
       });
     }
   }

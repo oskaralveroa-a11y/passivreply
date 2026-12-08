@@ -2,20 +2,30 @@
 
 import { useState } from "react";
 import Sidebar from "@/components/sidebar";
+import SimulationBanner from "@/components/simulation-banner";
+import type { WorkspaceOption } from "@/components/workspace-switcher";
 import TopBar from "@/components/top-bar";
 
 interface DashboardShellProps {
   children: React.ReactNode;
   workspaceName: string;
+  activeWorkspaceId: string;
+  workspaces: WorkspaceOption[];
+  canCreateWorkspace: boolean;
   instagramUsername: string | null;
   instagramAccountCount: number;
+  simulationOn: boolean;
 }
 
 export default function DashboardShell({
   children,
   workspaceName,
+  activeWorkspaceId,
+  workspaces,
+  canCreateWorkspace,
   instagramUsername,
   instagramAccountCount,
+  simulationOn,
 }: DashboardShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -27,6 +37,9 @@ export default function DashboardShell({
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         workspaceName={workspaceName}
+        workspaces={workspaces}
+        activeWorkspaceId={activeWorkspaceId}
+        canCreateWorkspace={canCreateWorkspace}
       />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -40,7 +53,8 @@ export default function DashboardShell({
             allow horizontal scrolling too, which lets a wide child drag the
             whole page sideways on a phone. */}
         <main className="flex-1 overflow-y-auto overflow-x-hidden">
-          <div className="px-4 lg:px-8 py-5 sm:py-6 max-w-7xl mx-auto">
+          <div className="px-4 lg:px-8 py-5 sm:py-6 max-w-7xl mx-auto space-y-4">
+            <SimulationBanner initial={simulationOn} />
             {children}
           </div>
         </main>
