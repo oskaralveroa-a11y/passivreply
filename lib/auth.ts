@@ -4,7 +4,8 @@ import Nodemailer from "next-auth/providers/nodemailer";
 import Resend from "next-auth/providers/resend";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "@/lib/db/client";
-import { ensureWorkspaceForUser, getPrimaryWorkspace } from "@/lib/workspace";
+import { getActiveWorkspaceForUser } from "@/lib/active-workspace";
+import { ensureWorkspaceForUser } from "@/lib/workspace";
 import {
   googleClientId,
   googleClientSecret,
@@ -178,15 +179,6 @@ export async function getCurrentUserId(): Promise<string | null> {
 export async function getCurrentWorkspaceId(): Promise<string | null> {
   const userId = await getCurrentUserId();
   if (!userId) return null;
-
-  const workspace = await getPrimaryWorkspace(userId);
-  if (workspace) return workspace.id;
-
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { email: true },
-  });
-
-  const createdWorkspace = await ensureWorkspaceForUser(userId, user?.email);
-  return createdWorkspace.id;
+  const active = await getActiveWorkspaceForUser(userId);
+  return active.workspace.id;
 }

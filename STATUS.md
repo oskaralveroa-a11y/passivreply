@@ -49,8 +49,8 @@ Der Google-Redirect ist geprüft. Der Klick im Consent-Screen ist noch offen, de
 - Tests: `GET /login` 200 und der Button «Mit Google anmelden» ist im HTML. `GET /api/auth/csrf` liefert ein Token. `POST /api/auth/signin/google` antwortet 302 auf `accounts.google.com`. `client_id` ist der Client «PassivReply Preview», `redirect_uri` ist `https://passivreply-git-cursor-passivre-66b298-oskars-projects-9732db4b.vercel.app/api/auth/callback/google`, Scope nur `openid email profile`, PKCE (`code_challenge`) ist gesetzt.
 - Fehler: keine beim Start des Redirects.
 - Kosten: 0.
-- Blocker: Meta-App fehlt. `PLATFORM_OWNER_EMAIL` ist auf Preview und Development gesetzt und `INVITE_ONLY=true`. Der erste Login dieser Adresse setzt `platformRole` auf `PLATFORM_ADMIN` und legt genau einen Workspace an, Name `oskar.alver.oa's workspace`, Rolle OWNER. Es gibt keine Oberfläche, um ihn in `passivstrategie` umzubenennen oder einen zweiten Workspace anzulegen.
-- Nächste Aktion: Meta-App. Redirect `{PREVIEW}/api/instagram/callback`, Webhook `{PREVIEW}/api/webhook`.
+- Blocker: Meta-App fehlt. `PLATFORM_OWNER_EMAIL` ist auf Preview und Development gesetzt und `INVITE_ONLY=true`. Der erste Login dieser Adresse setzt `platformRole` auf `PLATFORM_ADMIN`. Ist `DEFAULT_WORKSPACE_NAME` gesetzt, heisst der dabei angelegte Workspace so (zum Beispiel `passivstrategie`). Sonst entsteht `oskar.alver.oa's workspace`. Inhaber und Admins benennen den aktuellen Workspace unter Einstellungen um. Nur die Plattform-Administration legt weitere an und wechselt sie in der Navigation. Einladungen allein erlauben das Anlegen nicht.
+- Nächste Aktion: Meta-App. Redirect `{PREVIEW}/api/instagram/callback`, Webhook `{PREVIEW}/api/webhook`. Optional `DEFAULT_WORKSPACE_NAME=passivstrategie` auf der Preview setzen, bevor der erste Login passiert. Ein bereits angelegter Workspace wird dadurch nicht umbenannt.
 
 ### 3 Isolation — VERIFIZIERT für den automatischen Negativtest
 

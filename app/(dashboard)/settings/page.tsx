@@ -60,15 +60,26 @@ export default function SettingsPage() {
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviteRole, setInviteRole] = useState<"ADMIN" | "MEMBER">("MEMBER");
   const [memberError, setMemberError] = useState<string | null>(null);
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [canCreateWorkspace, setCanCreateWorkspace] = useState(false);
+  const [workspaceMessage, setWorkspaceMessage] = useState<string | null>(null);
 
   useEffect(() => {
     Promise.all([
       fetch("/api/dashboard/stats").then((res) => res.json()),
       fetch("/api/workspace/members").then((res) => res.json()),
+      fetch("/api/workspace").then((res) => res.json()),
     ])
-      .then(([statsPayload, membersPayload]) => {
+      .then(([statsPayload, membersPayload, workspacePayload]) => {
         if (statsPayload.success) setData(statsPayload.data);
         if (membersPayload.success) setMembersData(membersPayload.data);
+        if (workspacePayload.success) {
+          const active = workspacePayload.data.workspaces.find(
+            (workspace: { id: string; name: string }) => workspace.id === workspacePayload.data.activeId
+          );
+          setWorkspaceName(active?.name ?? statsPayload.data?.workspace?.name ?? "");
+          setCanCreateWorkspace(Boolean(workspacePayload.data.canCreate));
+        }
       })
       .finally(() => setLoading(false));
   }, []);
@@ -91,6 +102,21 @@ export default function SettingsPage() {
       body: JSON.stringify({ instagramAccountId }),
     });
     window.location.reload();
+  }
+
+  async function renameWorkspace(event: React.FormEvent) {
+    event.preventDefault();
+    setWorkspaceMessage(null);
+    setBusy("rename");
+    const response = await fetch("/api/workspace", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: workspaceName }),
+    });
+    const payload = await response.json();
+    setWorkspaceMessage(payload.success ? "Name gespeichert." : "Name konnte nicht gespeichert werden.");
+    setBusy(null);
+    if (payload.success) window.location.reload();
   }
 
   async function inviteMember(event: React.FormEvent) {
@@ -140,6 +166,40 @@ export default function SettingsPage() {
       <Suspense fallback={null}>
         <InstagramConnectNotice />
       </Suspense>
+
+      <section className="panel rounded p-4 sm:p-6 space-y-3">
+        <h2 className="text-base font-semibold">Workspace</h2>
+        {canManageMembers ? (
+          <form onSubmit={renameWorkspace} className="space-y-3">
+            <label htmlFor="workspace-name" className="block text-sm">
+              Name
+            </label>
+            <input
+              id="workspace-name"
+              value={workspaceName}
+              maxLength={80}
+              required
+              onChange={(event) => setWorkspaceName(event.target.value)}
+              className="w-full rounded border border-border bg-background px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              disabled={busy === "rename"}
+              className="bg-[#D4AF37] px-4 py-2 text-sm font-semibold text-[#1A1A1A] disabled:opacity-60"
+            >
+              Namen speichern
+            </button>
+          </form>
+        ) : (
+          <p className="text-sm text-muted">Nur Inhaber und Admins können den Workspace umbenennen.</p>
+        )}
+        {canCreateWorkspace && (
+          <p className="text-sm text-muted">
+            Weitere Workspaces legst du in der Navigation unter «Anlegen» an.
+          </p>
+        )}
+        {workspaceMessage && <p className="text-sm">{workspaceMessage}</p>}
+      </section>
 
       <section className="panel rounded p-4 sm:p-6 space-y-3">
         <h2 className="text-base font-semibold">{t("Interface language")}</h2>
