@@ -10,10 +10,10 @@ Statuswerte: `TODO`, `IN ARBEIT`, `BLOCKIERT`, `VERIFIZIERT`. Ohne Nachweis kein
 | --- | --- | --- |
 | Shell und Dateisystem | Vorhanden. Node, npm, Postgres 16 und Redis 7 lokal. | Build und Tests laufen hier. |
 | GitHub | Remote `oskaralveroa-a11y/passivreply`, PR 1. `gh auth status` in dieser Shell: Konto `cursor`, Token nicht ausgelesen. `gh api user` antwortet 403 `Resource not accessible by integration`. Scopes `repo` und `workflow` für `oskaralveroa-a11y` sind hier nicht belegt, der Push des MVP-Commits hat funktioniert. GitHub-Connector ist in der Werkzeugliste. | Issues und API als User nicht aus dieser Integration. Git-Push über die Agent-Credentials ja. |
-| Vercel | Connector vorhanden. Team laut Auftrag: `Oskar's projects`, Slug `oskars-projects-9732db4b`. Plan nicht geprüft. | Kein Deploy in diesem Lauf. Kein `vercel --prod`. |
-| Supabase | Connector vorhanden. Projekt `passivreply`, Ref `dmfbjfsjockziuwykphp`, Region `eu-central-2`, Postgres 17, Free. Keine Zugangsdaten in dieser Sitzung, keine Verbindung getestet. | Migration gegen Supabase ist `BLOCKIERT`, bis Oskar die beiden URLs setzt. |
+| Vercel | Connector vorhanden. Team `Oskar's projects`, Slug `oskars-projects-9732db4b`. Deployment Protection (Vercel Authentication) ist aus. Preview-Deploy von `4beb780` ist READY. Production-Umgebung hat keine Datenbankvariablen. | Kein `vercel --prod`, kein Merge. |
+| Supabase | Projekt `passivreply`, Ref `dmfbjfsjockziuwykphp`, Region `eu-central-2`, Postgres 17. Pooler-Host `aws-1-eu-central-2.pooler.supabase.com`. Preview: Transaction 6543 und Session 5432 gesetzt. | Migration im Preview-Build angewendet. Laufzeit braucht `uselibpqcompat` (`4beb780`). |
 | Worker-Host | Keiner. | Etappe 5 als Prozessneustart auf einer VM und Etappe 6 bleiben offen. |
-| Redis Cloud | Keine Instanz. Lokal Redis 7 nur für Tests. | Queue in der Cloud `BLOCKIERT`. |
+| Redis Cloud | Auf der Preview antwortet Redis mit PONG und die Queue ist leer. Eine eigene Redis-Cloud-Instanz ist hier nicht angelegt. Der Worker-Prozess fehlt, deshalb ist `/api/health` insgesamt 503. | Worker-Host weiter offen. |
 | Google OAuth | Kein Client. | Echter Login `BLOCKIERT`. |
 | Meta-App | Keine. | Echter Versand `BLOCKIERT`. |
 | Repository-Sichtbarkeit | Fork ist öffentlich. Forks öffentlicher Repos können nicht privat sein. | Keine Secrets im Repo. Eine private Kopie ist eine offene Entscheidung für Oskar. |
@@ -29,18 +29,17 @@ Kosten dieses Laufs: keine neuen bezahlten Dienste. Supabase Free war schon von 
 - Fehler: `gh api user` 403. Plan von Vercel nicht gelesen.
 - Kosten: 0.
 - Blocker: keine für die Dokumentation.
-- Nächste Aktion: Etappe 1 ist für CI belegt. Als Nächstes die Supabase-URLs.
+- Nächste Aktion: Google-OAuth-Client, danach Meta-App. Datenbank und Redis auf der Preview sind verbunden.
 
-### 1 Basis — VERIFIZIERT für Build, CI und lokale Testdaten
+### 1 Basis — VERIFIZIERT für Build, CI, lokale Tests und die Preview-Datenbank
 
-Die Migration gegen Supabase ist davon getrennt und bleibt `BLOCKIERT`, bis die URLs da sind.
-
-- Commit: `89df6f608d3fa899fd6ba06361d14a4d261b5e86`. GitHub Actions Lauf `48096721499`, Job «TypeScript checks», Erfolg, etwa 1 min 49 s. Ein Hinweis, kein Fehler: Node 20 auf den Actions ist veraltet, der Lauf ging auf Node 24.
-- Tests lokal davor, Postgres 16 und Redis 7: `tsc --noEmit` Exit 0, `eslint` Exit 0, `vitest run` 38 Dateien, 470 Tests, 0 fehlgeschlagen. Seed: drei Entwürfe `isActive = false`.
-- Fehler: keine.
-- Kosten: 0.
-- Blocker: `npx prisma migrate deploy` gegen Supabase nicht ausgeführt. Kein Datenbankpasswort in dieser Sitzung.
-- Nächste Aktion: Preview- und Development-Variablen sind gesetzt (Transaction Pooler und Session Pooler, Host `aws-1-eu-central-2.pooler.supabase.com`). Production bleibt leer. Deployment Protection ist aus. Ein Push löst die Preview aus. Ob `prisma migrate deploy` durchläuft, steht nach dem Build hier.
+- Commit: `4beb780ecb395dc03ec014e60ff5ee58644235c1`. Preview `dpl_8VBe6WXxDVZDTw4x7dFwr37dDyaL`, Zustand READY, Ziel Preview (nicht Production). URL https://passivreply-git-cursor-passivre-66b298-oskars-projects-9732db4b.vercel.app
+- Migration: im vorherigen Preview-Build `dpl_HbT2Lrk6KwhG3YT5Do4MEkqDD3Gi` (Commit `7cab1a9`) stand `prisma migrate deploy` auf `aws-1-eu-central-2.pooler.supabase.com:5432`. Alle 26 Migrationen, inklusive `20261208160000_passivreply_foundation`, und der Satz «All migrations have been successfully applied». Der Folgebuild ist nur READY geworden, weil `prisma migrate deploy` wieder mit Exit 0 durchlief.
+- Checks gegen diese URL, ohne Secrets: `GET /` 200, Hero und «Mit Google anmelden» im HTML. `GET /api/health` 503, Körper `database.status=ok`, `redis.status=ok` (PONG), Queue leer, `worker.healthy=false` (kein Heartbeat, kein Worker-Host). `GET /api/webhook` mit Verify-Token `WRONG` ist 403 `Verification failed`.
+- Fehler davor: dieselbe Preview antwortete auf die Datenbank mit `self-signed certificate in certificate chain`. Behoben, indem der Node-Client bei `sslmode=require` `uselibpqcompat=true` ergänzt. TLS bleibt an.
+- Kosten: 0. Production-Variablen sind leer. Deployment Protection ist aus.
+- Blocker: kein Worker-Host. Health bleibt 503, solange der Worker fehlt.
+- Nächste Aktion: Google-OAuth-Client, danach die Meta-App.
 
 ### 2 UI und Auth — IN ARBEIT
 
@@ -78,14 +77,14 @@ Die Migration gegen Supabase ist davon getrennt und bleibt `BLOCKIERT`, bis die 
 - Blocker: `BLOCKIERT` für Neustart-Nachweis, bis ein Host da ist. Redis Cloud fehlt.
 - Nächste Aktion: Redis-Instanz, dann Worker-VM. Nicht auf Vercel.
 
-### 6 Preview — TODO
+### 6 Preview — IN ARBEIT
 
-- Commit: keiner für ein Deployment.
-- Tests: keine HTTPS-URL.
-- Fehler: keine, weil nicht gestartet.
-- Kosten: 0. Ein Deploy auf Hobby wäre für kommerzielle Nutzung ungeklärt.
-- Blocker: `BLOCKIERT` bis Vercel-Projekt, Supabase-URLs und die Freigabe für eine Preview da sind. Kein `vercel --prod`.
-- Nächste Aktion: Preview erst nach gesetzten Secrets.
+- Commit: `4beb780`. Preview-URL oben. Protection aus. Production nicht gesetzt.
+- Tests: Startseite 200, Health mit Datenbank und Redis ok, falscher Webhook-Token 403. Mobil und Desktop nicht durchgeklickt.
+- Fehler: Health-HTTP 503, weil kein Worker-Heartbeat da ist.
+- Kosten: 0.
+- Blocker: Worker-Host fehlt. Kein Production-Deploy.
+- Nächste Aktion: Google-OAuth-Client. Callback auf der Preview: `https://passivreply-git-cursor-passivre-66b298-oskars-projects-9732db4b.vercel.app/api/auth/callback/google`. Danach Meta-App, Webhook `https://passivreply-git-cursor-passivre-66b298-oskars-projects-9732db4b.vercel.app/api/webhook`.
 
 ### 7 Live-Test — TODO
 
@@ -114,4 +113,4 @@ Die Migration gegen Supabase ist davon getrennt und bleibt `BLOCKIERT`, bis die 
 
 ## Wiederaufnahme
 
-CI des Stands `89df6f6` ist grün (Lauf `48096721499`). Nächster Schritt, der Zugangsdaten braucht: `DATABASE_URL` und `DIRECT_URL` setzen, dann `npx prisma migrate deploy` gegen Supabase. Format in `DEPLOYMENT.md`. Nichts deployen und nichts mergen ohne Freigabe. Wenn ein späterer CI-Lauf rot ist, die Ursache im Log korrigieren, ohne Tests abzuschalten.
+CI des Stands `89df6f6` ist grün (Lauf `48096721499`). Preview `4beb780` ist READY. Nächster Schritt: Google-OAuth-Client mit der Preview-Callback-URL, danach die Meta-App. Nichts nach Production deployen und nichts mergen ohne Freigabe.

@@ -24,7 +24,9 @@ Prisma 7 in diesem Repo hat keine `url` und kein `directUrl` im `schema.prisma`.
 
 Der Adapter `@prisma/adapter-pg` legt keine benannten Prepared Statements an, solange kein `statementNameGenerator` gesetzt ist. Das ist hier nicht gesetzt. `?pgbouncer=true` bleibt an der Transaction-URL, weil Supabase und die Prisma-Dokumentation das so ausweisen. Der Adapter liest das Flag nicht selbst.
 
-Der Pooler-Host für dieses Projekt ist bestätigt: `aws-1-eu-central-2.pooler.supabase.com`. Transaction-Modus Port 6543 mit `sslmode=require` und `pgbouncer=true`. Session-Modus Port 5432 mit `sslmode=require`. Beide Variablen stehen in Vercel nur für Preview und Development. Production hat sie nicht. Siehe `DEPLOYMENT.md`.
+Der Pooler-Host für dieses Projekt ist bestätigt: `aws-1-eu-central-2.pooler.supabase.com` (Region `eu-central-2`). Transaction-Modus Port 6543 mit `sslmode=require` und `pgbouncer=true`. Session-Modus Port 5432 mit `sslmode=require`. Beide Variablen stehen in Vercel nur für Preview und Development. Production hat sie nicht.
+
+`pg` 8 behandelt `sslmode=require` ohne `uselibpqcompat=true` als `verify-full`. Der Preview-Healthcheck scheiterte damit an `self-signed certificate in certificate chain`, obwohl `prisma migrate deploy` auf Port 5432 schon durch war. `lib/db/client.ts` hängt `uselibpqcompat=true` an, wenn `sslmode=require` gesetzt ist. Die Verbindung bleibt verschlüsselt. Der Node-Client prüft die Zertifikatskette dann nicht. Test: `__tests__/db-ssl.test.ts`.
 
 ## Öffentliche Antwort erst nach erfolgreicher DM
 
