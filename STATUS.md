@@ -43,12 +43,14 @@ Kosten dieses Laufs: keine neuen bezahlten Dienste. Supabase Free war schon von 
 
 ### 2 UI und Auth — IN ARBEIT
 
-- Commit: `2dcf2b49` für Landing, Google-Button, Einladungspflicht. Nicht erneut gebaut nach `b6fdbc0`.
-- Tests: Einladungslogik in `__tests__/passivreply-acceptance.test.ts`. Startseite per `curl` auf `2dcf2b49`: Hero «Deine Kommentare. Deine Leads. Deine Automatisierung.», CTA «Mit Google anmelden», Webhook-Challenge bei richtigem Token, 403 bei falschem.
-- Fehler: kein Google-Client, daher kein Testlogin.
+Der Google-Redirect ist geprüft. Der Klick im Consent-Screen ist noch offen, deshalb nicht VERIFIZIERT als abgeschlossener Login.
+
+- Commit: `75b0c755645e0bbc69605679cb0f77028464fe32`. Preview `dpl_ALbepYQkVi1kYZ7p2mUEkr9BdA6d`, READY, Ziel Preview.
+- Tests: `GET /login` 200 und der Button «Mit Google anmelden» ist im HTML. `GET /api/auth/csrf` liefert ein Token. `POST /api/auth/signin/google` antwortet 302 auf `accounts.google.com`. `client_id` ist der Client «PassivReply Preview», `redirect_uri` ist `https://passivreply-git-cursor-passivre-66b298-oskars-projects-9732db4b.vercel.app/api/auth/callback/google`, Scope nur `openid email profile`, PKCE (`code_challenge`) ist gesetzt.
+- Fehler: keine beim Start des Redirects.
 - Kosten: 0.
-- Blocker: Google-Client «PassivReply Preview» ist in Vercel für Preview und Development gesetzt. Dieser Push startet den Redeploy. Der Login selbst wird erst danach geprüft. Meta-App fehlt noch.
-- Nächste Aktion: Nach READY den Redirect zu Google prüfen. Danach Meta-App.
+- Blocker: Meta-App fehlt. `PLATFORM_OWNER_EMAIL` ist auf Preview und Development gesetzt und `INVITE_ONLY=true`. Der erste Login dieser Adresse setzt `platformRole` auf `PLATFORM_ADMIN` und legt genau einen Workspace an, Name `oskar.alver.oa's workspace`, Rolle OWNER. Es gibt keine Oberfläche, um ihn in `passivstrategie` umzubenennen oder einen zweiten Workspace anzulegen.
+- Nächste Aktion: Meta-App. Redirect `{PREVIEW}/api/instagram/callback`, Webhook `{PREVIEW}/api/webhook`.
 
 ### 3 Isolation — VERIFIZIERT für den automatischen Negativtest
 
@@ -113,4 +115,4 @@ Kosten dieses Laufs: keine neuen bezahlten Dienste. Supabase Free war schon von 
 
 ## Wiederaufnahme
 
-CI des Stands `89df6f6` ist grün (Lauf `48096721499`). Preview `4beb780` ist READY. Nächster Schritt: Google-OAuth-Client mit der Preview-Callback-URL, danach die Meta-App. Nichts nach Production deployen und nichts mergen ohne Freigabe.
+Preview `75b0c75` ist READY. Google-Redirect ist geprüft. Nächster Schritt: Meta-App. Redirect `https://passivreply-git-cursor-passivre-66b298-oskars-projects-9732db4b.vercel.app/api/instagram/callback`, Webhook dieselbe Origin plus `/api/webhook`. Nichts nach Production deployen und nichts mergen ohne Freigabe.
