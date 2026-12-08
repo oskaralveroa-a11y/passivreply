@@ -14,7 +14,7 @@
     },
     {
       "path": "/api/cron/zernio-comments",
-      "schedule": "15 * * * *"
+      "schedule": "15 8 * * *"
     }
   ]
 }
