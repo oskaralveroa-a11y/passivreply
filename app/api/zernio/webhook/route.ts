@@ -1,9 +1,13 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
+import { processingMode } from "@/lib/processing-mode";
 import { prisma } from "@/lib/db/client";
 import { normalizeZernioEvent, verifyZernioSignature } from "@/lib/zernio/normalize-event";
 import { processInstagramWebhook } from "@/lib/queue/process-webhook";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
+
+const INLINE_TIMEOUT_MS = 25_000;
 
 export async function POST(request: Request) {
   const secret = process.env.ZERNIO_WEBHOOK_SECRET?.trim();
@@ -46,12 +50,28 @@ export async function POST(request: Request) {
   if (!account) return NextResponse.json({ success: true, ignored: true });
   const normalized = normalizeZernioEvent({ payload, account });
   if (!normalized) return NextResponse.json({ success: true, ignored: true });
-  try {
-    await processInstagramWebhook({
+  const run = () =>
+    processInstagramWebhook({
       payload: normalized,
       provider: "ZERNIO",
       workspaceId: account.workspaceId,
     });
+  if (processingMode() === "inline") {
+    after(() => {
+      const timer = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error("inline timeout")), INLINE_TIMEOUT_MS);
+      });
+      return Promise.race([run(), timer]).catch((error: unknown) => {
+        console.error(
+          "inline zernio processing failed",
+          error instanceof Error ? error.name : "error"
+        );
+      });
+    });
+    return NextResponse.json({ success: true });
+  }
+  try {
+    await run();
     return NextResponse.json({ success: true });
   } catch {
     return NextResponse.json({ error: "Webhook processing failed; retry delivery." }, { status: 500 });

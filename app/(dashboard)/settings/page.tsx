@@ -6,6 +6,7 @@ import { Suspense, useEffect, useState } from "react";
 import type { AccountOption } from "@/components/account-select";
 import { ZernioConnection } from "@/components/zernio-connection";
 import { ZernioPlatformConnect } from "@/components/zernio-platform-connect";
+import SimulationControls from "@/components/simulation-controls";
 import { InstagramConnectNotice } from "@/components/instagram-connect-notice";
 
 interface SettingsData {
@@ -211,6 +212,8 @@ export default function SettingsPage() {
         <LanguageSwitcher />
         <p className="text-sm text-muted">{t("Saved in this browser. Campaign messages stay unchanged.")}</p>
       </section>
+
+      <SimulationControls />
 
       {instagramMode === "zernio" ? (
         <ZernioPlatformConnect canManage={canManageMembers} />

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/client";
 import { getDMQueue, getRedisConnection } from "@/lib/queue/client";
 import { getWorkerHealth } from "@/lib/ops/worker-health";
+import { processingMode } from "@/lib/processing-mode";
 
 export const runtime = "nodejs";
 // Health must reflect live state (worker heartbeat, queue depth), never a
@@ -93,11 +94,19 @@ export async function GET() {
     })),
   ]);
 
+  const inline = processingMode() === "inline";
+  const workerCheck = inline
+    ? { status: "ok" as const, detail: "not required" }
+    : {
+        status: (worker.healthy ? "ok" : "error") as CheckStatus,
+        detail: worker.healthy ? undefined : "heartbeat missing",
+        heartbeat: "heartbeat" in worker ? worker.heartbeat : null,
+      };
   const healthy =
     database.status === "ok" &&
     redis.status === "ok" &&
     queue.status === "ok" &&
-    worker.healthy;
+    (inline || worker.healthy);
 
   return NextResponse.json(
     {
@@ -106,7 +115,7 @@ export async function GET() {
         database,
         redis,
         queue,
-        worker,
+        worker: workerCheck,
       },
     },
     { status: healthy ? 200 : 503 }

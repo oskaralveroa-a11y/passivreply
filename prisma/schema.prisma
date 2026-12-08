@@ -79,6 +79,8 @@ model Workspace {
 
   usagePeriodStart  DateTime @default(now())
   dmsSentThisPeriod Int      @default(0)
+  /// Sandbox. On by default so a new workspace cannot send until an owner turns it off.
+  simulationMode    Boolean  @default(true)
 
   zernioConnection  ZernioConnection?
   members           WorkspaceMember[]
@@ -430,6 +432,8 @@ enum DmStatus {
   SKIPPED_WINDOW
   SKIPPED_KILLSWITCH
   SKIPPED_TEST
+  /// Recorded by Simulationsmodus or ZERNIO_DRY_RUN. No provider call was made.
+  SIMULATED
 }
 
 enum WebhookStatus {

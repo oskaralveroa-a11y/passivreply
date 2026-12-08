@@ -5,6 +5,7 @@ import {
   ZernioApiError,
   ZernioDeliveryUnconfirmedError,
 } from "@/lib/zernio/client";
+import { zernioDryRunEnv } from "@/lib/processing-mode";
 import type { InstagramContext, ZernioContext } from "./context";
 
 type Button =
@@ -26,6 +27,9 @@ async function sendZernioMessage({
   text: string;
   buttons?: Button[];
 }) {
+  if (zernioDryRunEnv()) {
+    throw new Error("ZERNIO_DRY_RUN");
+  }
   const path = commentId
     ? `/inbox/comments/${encodeURIComponent(postId ?? commentId)}/${encodeURIComponent(commentId)}/private-reply`
     : `/inbox/conversations/${encodeURIComponent(recipientId!)}/messages`;
@@ -258,6 +262,7 @@ export async function sendCommentReply({
 }) {
   if (context.provider === "META")
     return meta.sendCommentReply(context, commentId, message);
+  if (zernioDryRunEnv()) throw new Error("ZERNIO_DRY_RUN");
   const result = await zernioRequest<{ data: { commentId: string } }>({
     apiKey: context.apiKey,
     path: `/inbox/comments/${encodeURIComponent(postId ?? commentId)}`,

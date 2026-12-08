@@ -6,6 +6,7 @@ import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db/client";
 import { getActiveWorkspaceForUser } from "@/lib/active-workspace";
 import { canCreateAdditionalWorkspace } from "@/lib/workspace-policy";
+import { zernioDryRunEnv } from "@/lib/processing-mode";
 
 export async function generateMetadata() {
   const { t } = await getI18n();
@@ -48,6 +49,7 @@ export default async function DashboardLayout({
         }))}
         instagramUsername={accounts[0]?.username ?? null}
         instagramAccountCount={accounts.length}
+        simulationOn={active.workspace.simulationMode || zernioDryRunEnv()}
       >
         {children}
       </DashboardShell>

@@ -36,6 +36,10 @@ Der Schlüssel `ZERNIO_API_KEY` bleibt in der Umgebung. Verknüpfte Konten speic
 
 Kosten, von Oskar genannt: Free Plan mit 2 Konten, ab dem dritten Konto 6 USD pro Monat, erste 10'000 Direktnachrichten pro Monat frei. Kommentare und Nachrichten laufen durch Zernio. Zernio ist damit Auftragsbearbeiter. Das steht im Datenschutz-Entwurf. Auf Preview und Development stehen `INSTAGRAM_PROVIDER=zernio`, `ZERNIO_API_KEY` und `ZERNIO_WEBHOOK_SECRET`. @passivstrategie ist in Zernio verbunden, Konto `6b18319e8da0c3ea31e09551`. Der Webhook auf `/api/zernio/webhook` ist noch zu registrieren. In Zernio keine parallele Comment-to-DM-Automation für dieselben Wörter anlegen.
 
+Es läuft kein BullMQ-Worker. Bei Zernio verarbeitet die Web-App Kommentare selbst (`PROCESSING_MODE` ungesetzt heisst dann `inline`). `after()` antwortet dem Webhook mit 200, die Zustellung läuft danach, mit Abbruch nach 25 Sekunden. Dieselbe Zustellung nutzt der tägliche Poller. Meta und `PROCESSING_MODE=queue` bleiben auf der Queue. `/api/health` meldet den Worker im Inline-Modus als `not required` und wird davon nicht 503.
+
+`ZERNIO_DRY_RUN` ist die harte Sperre. Ungesetzt gilt sie, solange der Provider Zernio ist. Nur `false` hebt sie auf. Zusätzlich hat jeder Workspace `simulationMode`, Standard an, auch für bestehende Zeilen. Inhaber und Admins schalten ihn in den Einstellungen unter «Simulationsmodus» aus, mit Bestätigung. Solange Sperre oder Schalter an sind, entsteht ein Protokolleintrag `SIMULATED` mit dem Nachrichtentext und kein Aufruf an Zernio. «Simulation testen» prüft einen erfundenen Kommentar ohne Webhook.
+
 ## Öffentliche Antwort erst nach erfolgreicher DM
 
 Kapitel 12 verlangt die optionale öffentliche Antwort nur nach tatsächlich erfolgreicher Zustellung. Der Upstream hat sie vor der DM und auch bei fehlgeschlagener DM gesendet. Das ist geändert: `deliverPublicReply` läuft nach dem Status `SENT` oder bei einem späteren Durchlauf, der bereits `SENT` sieht. Fehlschlag und unbestätigter Versand lösen keine öffentliche Antwort aus. Belegt durch die Tests in `__tests__/dm-worker.test.ts`.

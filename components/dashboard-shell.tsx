@@ -13,6 +13,7 @@ interface DashboardShellProps {
   canCreateWorkspace: boolean;
   instagramUsername: string | null;
   instagramAccountCount: number;
+  simulationOn: boolean;
 }
 
 export default function DashboardShell({
@@ -23,6 +24,7 @@ export default function DashboardShell({
   canCreateWorkspace,
   instagramUsername,
   instagramAccountCount,
+  simulationOn,
 }: DashboardShellProps) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -50,7 +52,12 @@ export default function DashboardShell({
             allow horizontal scrolling too, which lets a wide child drag the
             whole page sideways on a phone. */}
         <main className="flex-1 overflow-y-auto overflow-x-hidden">
-          <div className="px-4 lg:px-8 py-5 sm:py-6 max-w-7xl mx-auto">
+          <div className="px-4 lg:px-8 py-5 sm:py-6 max-w-7xl mx-auto space-y-4">
+            {simulationOn && (
+              <p className="rounded border border-[#D4AF37] bg-[#1A1A1A] px-4 py-3 text-sm font-medium text-[#D4AF37]">
+                Simulationsmodus aktiv – es werden keine echten DMs verschickt
+              </p>
+            )}
             {children}
           </div>
         </main>
