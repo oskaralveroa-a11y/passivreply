@@ -113,6 +113,8 @@ Der Google-Redirect ist geprüft. Der Klick im Consent-Screen ist noch offen, de
 - Öffentliche Antwort nach fehlgeschlagener DM: behoben in `ae5cc17`. Nicht mehr offen.
 - Supabase-Pause: Free-Projekt mit zu wenig Aktivität über 7 Tage pausiert. Nachweis der Regel: https://supabase.com/docs/guides/platform/free-project-pausing . Der Worker-Heartbeat fragt `SELECT 1`. Ohne Worker und ohne Traffic kann das Projekt pausieren. Redis-Heartbeat allein reicht nicht.
 
+08.12.2026: Preview ZERNIO_DRY_RUN=false gesetzt für eine einzelne, von Oskar freigegebene echte Test-DM; danach wieder blockieren.
+
 ## Wiederaufnahme
 
 Zernio-Modus ist auf Preview und Development aktiv. @passivstrategie ist in Zernio verbunden (Konto `6b18319e8da0c3ea31e09551`). Webhook noch eintragen: `https://passivreply-git-cursor-passivre-66b298-oskars-projects-9732db4b.vercel.app/api/zernio/webhook` für `comment.received`, `message.received`, `message.read`. Hobby-Cron des Pollers: täglich 08:15 UTC. Die Pipeline läuft ohne Worker inline. Simulationsmodus ist pro Workspace standardmässig an, und `ZERNIO_DRY_RUN` bleibt die harte Sperre (unset oder true sendet nichts). Echte DMs erst nach Freigabe: `ZERNIO_DRY_RUN=false` und Schalter aus. Nichts nach Production deployen und nichts mergen ohne Freigabe.
