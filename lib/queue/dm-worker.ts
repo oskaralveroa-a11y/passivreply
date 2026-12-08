@@ -601,22 +601,26 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
       update: {},
     });
 
-    // Public reply leg — decoupled from the DM and posted first so a DM failure
-    // (e.g. a non-follower whose messaging is restricted) never suppresses it.
-    // Idempotent across retries via publicReplySentAt.
-    const replyPool =
-      automation.publicReplyMessages.length > 0
-        ? automation.publicReplyMessages
-        : automation.publicReplyMessage
-          ? [automation.publicReplyMessage]
-          : [];
-    if (
-      automation.publicReplyEnabled &&
-      replyPool.length > 0 &&
-      !existingLog?.publicReplySentAt &&
-      !existingLog?.publicReplyDeliveryUnconfirmed &&
-      await claimCommentDelivery(automation.id, commentId, "public")
-    ) {
+    // Public reply only after a confirmed private reply. Chapter 12: the
+    // optional comment under the post goes out only when the DM was actually
+    // delivered. An unconfirmed or failed DM does not get a public reply.
+    // A later pass can still post it when this log is already SENT.
+    const deliverPublicReply = async () => {
+      const replyPool =
+        automation.publicReplyMessages.length > 0
+          ? automation.publicReplyMessages
+          : automation.publicReplyMessage
+            ? [automation.publicReplyMessage]
+            : [];
+      if (
+        !automation.publicReplyEnabled ||
+        replyPool.length === 0 ||
+        existingLog?.publicReplySentAt ||
+        existingLog?.publicReplyDeliveryUnconfirmed ||
+        !(await claimCommentDelivery(automation.id, commentId, "public"))
+      ) {
+        return;
+      }
       try {
         const chosen = replyPool[Math.floor(Math.random() * replyPool.length)];
         const publicReply = renderMessageWithTracking({
@@ -653,10 +657,13 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           })
           .catch(() => {});
       }
+    };
+
+    if (alreadyDmd) {
+      await deliverPublicReply();
     }
 
-    // DM already sent on an earlier pass; the public reply retry above was all
-    // this run needed. Don't re-send the DM.
+    // DM already sent on an earlier pass. Don't re-send the DM.
     if (!needsDm || dmDeferred) continue;
 
     // Meta allows exactly ONE private reply per comment, ever — across every
@@ -907,6 +914,7 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           formatError(recordError)
         )
       );
+      await deliverPublicReply();
     } catch (error) {
       const sendError = classifySendError(error);
       // Retain reservations if the provider may have delivered the message.
