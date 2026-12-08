@@ -8,6 +8,7 @@ export function linkedAccountWhere(workspaceId: string) {
       workspaceId,
       provider: "ZERNIO" as const,
       zernioAccountId: { not: null },
+      explicitlyLinked: true,
     };
   }
   return { workspaceId };
@@ -16,8 +17,13 @@ export function linkedAccountWhere(workspaceId: string) {
 export function isLinkedZernioAccount(account: {
   provider: string;
   zernioAccountId?: string | null;
+  explicitlyLinked?: boolean;
 }) {
-  return account.provider === "ZERNIO" && Boolean(account.zernioAccountId);
+  return (
+    account.provider === "ZERNIO" &&
+    Boolean(account.zernioAccountId) &&
+    account.explicitlyLinked === true
+  );
 }
 
 export async function canConnectInstagramAccount({

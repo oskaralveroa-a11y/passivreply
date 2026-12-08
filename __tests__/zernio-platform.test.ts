@@ -72,6 +72,7 @@ describe("Zernio platform mode", () => {
       accounts: [{ _id: "za1", platform: "instagram", username: "@passivstrategie", platformUserId: "ig1", picture: "https://cdn.example/a.jpg" }],
     });
     expect(linkedAccountWrite(listed[0]).accessToken).toBe("");
+    expect(linkedAccountWrite(listed[0]).explicitlyLinked).toBe(true);
     expect(linkedAccountWrite(listed[0]).profilePictureUrl).toBe("https://cdn.example/a.jpg");
   });
 

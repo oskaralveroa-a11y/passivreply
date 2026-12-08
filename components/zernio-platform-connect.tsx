@@ -32,6 +32,23 @@ export function ZernioPlatformConnect({ canManage }: { canManage: boolean }) {
     return error ? <p className="text-sm text-error">{error}</p> : null;
   }
 
+  async function unlink(accountId: string, username: string) {
+    if (!window.confirm(`Verknüpfung mit @${username} lösen? Das Konto verschwindet aus Kampagnen. Gespeicherte Kampagnen bleiben.`)) {
+      return;
+    }
+    setBusy(accountId);
+    setError(null);
+    const response = await fetch("/api/zernio/platform", {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accountId }),
+    });
+    const payload = await response.json();
+    if (!payload.success) setError("Verknüpfung konnte nicht gelöst werden.");
+    else window.location.reload();
+    setBusy(null);
+  }
+
   async function link(accountId: string) {
     setBusy(accountId);
     setError(null);
@@ -70,7 +87,16 @@ export function ZernioPlatformConnect({ canManage }: { canManage: boolean }) {
               ) : null}
               @{account.username}
             </span>
-            {account.linked ? (
+            {account.linked && canManage ? (
+              <button
+                type="button"
+                disabled={busy === account.id}
+                onClick={() => void unlink(account.id, account.username)}
+                className="border border-[#D4AF37] px-3 py-2 text-sm text-[#D4AF37] disabled:opacity-60"
+              >
+                Verknüpfung lösen
+              </button>
+            ) : account.linked ? (
               <span className="text-xs text-muted">Verknüpft</span>
             ) : canManage ? (
               <button

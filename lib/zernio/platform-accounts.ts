@@ -59,6 +59,10 @@ export async function listZernioInstagramAccounts(apiKey: string): Promise<Zerni
   return parseInstagramAccounts(payload);
 }
 
+export function unlinkAccountPatch() {
+  return { explicitlyLinked: false };
+}
+
 export function linkedAccountWrite(account: ZernioInstagramAccount) {
   return {
     instagramId: account.instagramId,
@@ -67,6 +71,7 @@ export function linkedAccountWrite(account: ZernioInstagramAccount) {
     profilePictureUrl: account.profilePictureUrl,
     provider: "ZERNIO" as const,
     zernioAccountId: account.id,
+    explicitlyLinked: true,
     accessToken: "",
     tokenExpiresAt: null,
     webhookSubscribed: true,

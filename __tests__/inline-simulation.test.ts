@@ -45,6 +45,7 @@ const automation = {
     provider: "ZERNIO",
     metaLogin: "INSTAGRAM",
     zernioAccountId: "za",
+    explicitlyLinked: true,
     accessToken: "",
   },
 };

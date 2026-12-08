@@ -162,6 +162,8 @@ model InstagramAccount {
   /// are business system user tokens that only work on graph.facebook.com.
   metaLogin         MetaLogin @default(INSTAGRAM)
   zernioAccountId   String?
+  /// Set only by «Verknüpfen». A Zernio row without this flag is stored but not selectable.
+  explicitlyLinked  Boolean  @default(false)
   accessToken       String
   tokenExpiresAt    DateTime?
   webhookSubscribed Boolean  @default(false)

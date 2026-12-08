@@ -32,7 +32,7 @@ export async function pollZernioComments(): Promise<{ scanned: number; enqueued:
   const apiKey = zernioApiKeyFromEnv();
   if (!apiKey) return { scanned: 0, enqueued: 0 };
   const accounts = await prisma.instagramAccount.findMany({
-    where: { provider: "ZERNIO", zernioAccountId: { not: null } },
+    where: { provider: "ZERNIO", zernioAccountId: { not: null }, explicitlyLinked: true },
   });
   let scanned = 0;
   let enqueued = 0;

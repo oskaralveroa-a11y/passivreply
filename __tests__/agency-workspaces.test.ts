@@ -17,6 +17,7 @@ vi.mock("@/lib/db/client", () => ({
 import {
   canConnectInstagramAccount,
   getWorkspaceInstagramAccount,
+  isLinkedZernioAccount,
   linkedAccountWhere,
 } from "../lib/instagram-accounts";
 import {
@@ -26,8 +27,17 @@ import {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  delete process.env.INSTAGRAM_PROVIDER;
-});
+    expect(isLinkedZernioAccount({
+      provider: "ZERNIO",
+      zernioAccountId: "6a2b1930",
+      explicitlyLinked: false,
+    })).toBe(false);
+    expect(isLinkedZernioAccount({
+      provider: "ZERNIO",
+      zernioAccountId: "6b18319e",
+      explicitlyLinked: true,
+    })).toBe(true);
+  });
 
 describe("agency workspace helpers", () => {
   it("allows reconnecting an account already owned by the workspace", async () => {
@@ -92,6 +102,7 @@ describe("agency workspace helpers", () => {
       workspaceId: "workspace_123",
       provider: "ZERNIO",
       zernioAccountId: { not: null },
+      explicitlyLinked: true,
     });
     await getWorkspaceInstagramAccount("workspace_123");
     expect(mockPrisma.instagramAccount.findFirst).toHaveBeenCalledWith({
@@ -99,9 +110,20 @@ describe("agency workspace helpers", () => {
         workspaceId: "workspace_123",
         provider: "ZERNIO",
         zernioAccountId: { not: null },
+        explicitlyLinked: true,
       },
       orderBy: { connectedAt: "desc" },
     });
+    expect(isLinkedZernioAccount({
+      provider: "ZERNIO",
+      zernioAccountId: "6a2b1930",
+      explicitlyLinked: false,
+    })).toBe(false);
+    expect(isLinkedZernioAccount({
+      provider: "ZERNIO",
+      zernioAccountId: "6b18319e",
+      explicitlyLinked: true,
+    })).toBe(true);
   });
 
   it("normalizes invitation emails and builds invite URLs", () => {

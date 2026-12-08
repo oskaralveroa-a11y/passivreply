@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/client";
 import { getBaseUrl, instagramProviderMode, zernioApiKeyFromEnv } from "@/lib/env";
 import { canManageWorkspace, getCurrentWorkspaceContext } from "@/lib/workspace-access";
-import { linkedAccountWrite, listZernioInstagramAccounts } from "@/lib/zernio/platform-accounts";
+import { linkedAccountWrite, listZernioInstagramAccounts, unlinkAccountPatch } from "@/lib/zernio/platform-accounts";
 
 export const runtime = "nodejs";
 
@@ -23,9 +23,11 @@ export async function GET() {
   const remote = await listZernioInstagramAccounts(apiKey);
   const linked = await prisma.instagramAccount.findMany({
     where: { workspaceId: context.workspaceId, provider: "ZERNIO" },
-    select: { zernioAccountId: true },
+    select: { zernioAccountId: true, explicitlyLinked: true },
   });
-  const linkedIds = new Set(linked.map((row) => row.zernioAccountId));
+  const linkedIds = new Set(
+    linked.filter((row) => row.explicitlyLinked).map((row) => row.zernioAccountId)
+  );
   return NextResponse.json({
     success: true,
     data: {
@@ -66,4 +68,24 @@ export async function POST(request: Request) {
     success: true,
     data: { id: saved.id, username: saved.username, zernioAccountId: saved.zernioAccountId },
   });
+}
+
+export async function DELETE(request: Request) {
+  const context = await getCurrentWorkspaceContext();
+  if (!context) return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+  if (!canManageWorkspace(context.role)) {
+    return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
+  }
+  const body = await request.json().catch(() => null);
+  const accountId = typeof body?.accountId === "string" ? body.accountId : "";
+  if (!accountId) return NextResponse.json({ success: false, error: "Invalid account" }, { status: 400 });
+  const updated = await prisma.instagramAccount.updateMany({
+    where: {
+      workspaceId: context.workspaceId,
+      provider: "ZERNIO",
+      zernioAccountId: accountId,
+    },
+    data: unlinkAccountPatch(),
+  });
+  return NextResponse.json({ success: true, data: { unlinked: updated.count } });
 }
