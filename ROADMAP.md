@@ -11,7 +11,7 @@ Etappen 0 bis 8 und ihr Status stehen in `STATUS.md`. Diese Datei hält nur die 
 | 2 UI und Auth | Landing, Google-Testlogin, Einladungen | Landing da, Google-Login blockiert |
 | 3 Isolation | zwei Workspaces bestehen Negativtests | Test grün, RLS offen |
 | 4 Instagram | OAuth, signierter Webhook, simulierte Keyword-DM | Simulation da, Meta-App fehlt |
-| 5 Worker | Queue, Neustart, Retries, Dedup | Retries und Dedup getestet, kein VM-Neustart |
+| 5 Worker | Queue, Neustart, Retries, Dedup | Retries und Dedup getestet, kein VM-Neustart. Offen: `lib/queue/dm-worker.ts` muss den Workspace-Simulationsmodus respektieren, bevor ein Worker genutzt wird. |
 | 6 Preview | HTTPS, mobile UI, Rollback | nicht deployt |
 | 7 Live-Test | ein freigegebener Kommentar, genau eine DM | nicht freigegeben |
 | 8 Öffentlichkeit | Meta-Freigabe, Datenschutz, Betreiberfreigabe | Entwürfe, Registrierung bleibt zu |
