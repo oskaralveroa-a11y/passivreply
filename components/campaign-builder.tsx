@@ -24,6 +24,7 @@ import {
   IMPORT_ACCOUNT_KEY,
   type ImportRow,
 } from "@/lib/import-queue";
+import { REPLY_TEMPLATES, replyTemplate } from "@/lib/campaigns/reply-templates";
 
 type TriggerScope = "specific" | "any" | "next";
 type MatchMode = "specific" | "any";
@@ -168,6 +169,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   const [testMode, setTestMode] = useState(false);
   const [dmTriggerEnabled, setDmTriggerEnabled] = useState(false);
 
+  const [templateId, setTemplateId] = useState("");
   const [publicReplyEnabled, setPublicReplyEnabled] = useState(false);
   const [publicReplyMessages, setPublicReplyMessages] = useState<string[]>([""]);
 
@@ -398,6 +400,17 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
     setPostUrl(url ?? null);
     setPostThumb(thumb ?? null);
     setPostCaption(caption ?? "");
+  }
+
+  function applyReplyTemplate(id: string) {
+    setTemplateId(id);
+    const template = replyTemplate(id);
+    if (!template) return;
+    setPublicReplyEnabled(true);
+    setPublicReplyMessages([template.publicReply]);
+    setDmMessage(template.dm);
+    setLinkOpen(true);
+    setTrackedDestinationUrl((current) => current.trim() || template.link);
   }
 
   function ensureLinkToken() {
@@ -798,6 +811,25 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
                 : t("A DM containing any of these words gets the same reply, no comment needed.")}
             </p>
           )}
+          <div className="space-y-2 rounded-lg border border-[#D4AF37] bg-[#1A1A1A] p-3">
+            <label htmlFor="reply-template" className="block text-sm font-semibold text-[#D4AF37]">
+              Antwortvorlage wählen
+            </label>
+            <select
+              id="reply-template"
+              value={templateId}
+              onChange={(event) => applyReplyTemplate(event.target.value)}
+              className="w-full rounded-lg border border-[#D4AF37] bg-[#1A1A1A] px-3 py-2 text-sm text-white"
+            >
+              <option value="">Keine Vorlage</option>
+              {REPLY_TEMPLATES.map((template) => (
+                <option key={template.id} value={template.id}>
+                  {template.label}
+                </option>
+              ))}
+            </select>
+            <p className="text-xs text-white/80">Die Texte bleiben danach editierbar.</p>
+          </div>
           <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
             <span className="text-sm text-foreground">
               {t("reply to their comments under the post")}
@@ -983,7 +1015,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
               </button>
             )}
             <p className="text-xs text-muted">
-              {"{link}"} {t("inserts the tracked link;")} {"{username}"} {t("personalizes.")}
+              {"{link}"} {t("inserts the tracked link;")} {"{name}"} und {"{username}"} {t("personalizes.")}
             </p>
           </div>
           <div className="mt-3 rounded-lg border border-border p-3">

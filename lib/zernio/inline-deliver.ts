@@ -10,6 +10,8 @@ import { isLinkedZernioAccount } from "@/lib/instagram-accounts";
 import { hourlyDmCap, sendsBlocked } from "@/lib/processing-mode";
 import { loadSendBlock, resolveMatchMode } from "@/lib/send-policy";
 import { matchKeywords } from "@/lib/utils/keyword-matcher";
+import { renderMessageWithTracking } from "@/lib/tracking/message";
+import { TRACKED_LINK_ORDER } from "@/lib/tracking/link-order";
 
 type AutomationRow = {
   id: string;
@@ -31,6 +33,7 @@ type AutomationRow = {
   testMode: boolean;
   cooldownMinutes: number;
   workspace: { simulationMode: boolean };
+  trackedLinks?: { slug: string; destinationUrl: string }[];
   instagramAccount: {
     id: string;
     instagramId: string;
@@ -140,6 +143,7 @@ async function automationsForAccount(instagramId: string, where: Record<string, 
     include: {
       workspace: { select: { simulationMode: true } },
       instagramAccount: true,
+      trackedLinks: { select: { slug: true, destinationUrl: true }, orderBy: TRACKED_LINK_ORDER },
     },
     orderBy: { createdAt: "asc" },
   }) as Promise<AutomationRow[]>;
@@ -255,8 +259,19 @@ async function deliverOne(input: {
     return;
   }
 
-  const dmText = automation.dmMessage.trim();
-  const reply = input.kind === "comment" ? publicReplyText(automation) : null;
+  const dmText = renderMessageWithTracking({
+    message: automation.dmMessage.trim(),
+    commenterName: input.commenterName,
+    trackedLinks: automation.trackedLinks,
+  });
+  const rawReply = input.kind === "comment" ? publicReplyText(automation) : null;
+  const reply = rawReply
+    ? renderMessageWithTracking({
+        message: rawReply,
+        commenterName: input.commenterName,
+        trackedLinks: automation.trackedLinks,
+      })
+    : null;
   if (!dmText) {
     await prisma.dmLog.update({
       where: { id: claimed.id },
@@ -324,6 +339,7 @@ export async function simulateComment(input: {
     include: {
       workspace: { select: { simulationMode: true } },
       instagramAccount: true,
+      trackedLinks: { select: { slug: true, destinationUrl: true }, orderBy: TRACKED_LINK_ORDER },
     },
     orderBy: { createdAt: "asc" },
   })) as AutomationRow[];
@@ -331,8 +347,19 @@ export async function simulateComment(input: {
     if (!isLinkedZernioAccount(automation.instagramAccount)) continue;
     const scoped = matchCommentAutomation(automation, { text: input.text });
     if (!scoped.matched) continue;
-    const dmText = automation.dmMessage.trim();
-    const reply = publicReplyText(automation);
+    const dmText = renderMessageWithTracking({
+      message: automation.dmMessage.trim(),
+      commenterName: input.username,
+      trackedLinks: automation.trackedLinks,
+    });
+    const rawReply = publicReplyText(automation);
+    const reply = rawReply
+      ? renderMessageWithTracking({
+          message: rawReply,
+          commenterName: input.username,
+          trackedLinks: automation.trackedLinks,
+        })
+      : null;
     await prisma.dmLog.create({
       data: {
         workspaceId: automation.workspaceId,
