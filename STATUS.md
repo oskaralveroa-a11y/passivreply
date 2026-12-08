@@ -47,8 +47,8 @@ Kosten dieses Laufs: keine neuen bezahlten Dienste. Supabase Free war schon von 
 - Tests: Einladungslogik in `__tests__/passivreply-acceptance.test.ts`. Startseite per `curl` auf `2dcf2b49`: Hero «Deine Kommentare. Deine Leads. Deine Automatisierung.», CTA «Mit Google anmelden», Webhook-Challenge bei richtigem Token, 403 bei falschem.
 - Fehler: kein Google-Client, daher kein Testlogin.
 - Kosten: 0.
-- Blocker: `BLOCKIERT` für den echten Google-Login, bis `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` und `PLATFORM_OWNER_EMAIL` gesetzt sind. Callback `{NEXTAUTH_URL}/api/auth/callback/google`.
-- Nächste Aktion: Oskar legt den OAuth-Client an. Siehe `DEPLOYMENT.md` Schritt 5.
+- Blocker: Google-Client «PassivReply Preview» ist in Vercel für Preview und Development gesetzt. Dieser Push startet den Redeploy. Der Login selbst wird erst danach geprüft. Meta-App fehlt noch.
+- Nächste Aktion: Nach READY den Redirect zu Google prüfen. Danach Meta-App.
 
 ### 3 Isolation — VERIFIZIERT für den automatischen Negativtest
 
