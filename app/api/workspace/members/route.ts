@@ -29,7 +29,7 @@ const deleteSchema = z.object({
 
 async function getMemberPayload(
   workspaceId: string,
-  currentUserRole?: "OWNER" | "ADMIN" | "MEMBER"
+  currentUserRole?: "OWNER" | "ADMIN" | "MEMBER" | "VIEWER"
 ) {
   const [members, invitations] = await Promise.all([
     prisma.workspaceMember.findMany({

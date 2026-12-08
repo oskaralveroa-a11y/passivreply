@@ -15,6 +15,10 @@ model User {
   email         String?   @unique
   emailVerified DateTime?
   image         String?
+  /// Platform operators. Never inferred from the browser. Granted only when
+  /// the email matches PLATFORM_OWNER_EMAIL at account creation, or by a
+  /// server-side update.
+  platformRole  PlatformRole @default(NONE)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -23,6 +27,7 @@ model User {
   ownedWorkspaces   Workspace[]       @relation("WorkspaceOwner")
   workspaceMembers  WorkspaceMember[]
   sentInvitations   WorkspaceInvitation[] @relation("WorkspaceInvitationsSent")
+  platformInvitesSent PlatformInvite[] @relation("PlatformInvitesSent")
 }
 
 model Account {
@@ -86,6 +91,7 @@ model Workspace {
   webhookEvents     WebhookEvent[]
   operationalEvents OperationalEvent[]
   serviceKeys       ServiceKey[]
+  contacts          Contact[]
 
   @@index([ownerId])
 }
@@ -223,6 +229,12 @@ model Automation {
   publicReplyMessages String[] @default([])
   isActive       Boolean @default(true)
   wholeWordMatch Boolean @default(true)
+  /// Null keeps the legacy wholeWordMatch boolean. Set by the PassivReply editor.
+  matchMode      MatchMode?
+  /// Minimum minutes between private replies to the same person in this workspace.
+  cooldownMinutes Int @default(0)
+  /// When true the worker records the match and does not call Meta.
+  testMode       Boolean @default(false)
   reportShareSlug    String? @unique
   reportShareEnabled Boolean @default(true)
 
@@ -346,6 +358,8 @@ model WebhookEvent {
   workspaceId String?
   object      String?
   payload     Json
+  /// SHA-256 of provider + canonical JSON. A replayed delivery hits this unique key.
+  dedupKey    String?       @unique
   status      WebhookStatus @default(PENDING)
   errorMessage String?
   createdAt   DateTime      @default(now())
@@ -379,6 +393,18 @@ enum WorkspaceRole {
   OWNER
   ADMIN
   MEMBER
+  VIEWER
+}
+
+enum PlatformRole {
+  NONE
+  PLATFORM_ADMIN
+}
+
+enum MatchMode {
+  EXACT
+  WHOLE_WORD
+  CONTAINS
 }
 
 enum WorkspaceInvitationStatus {
@@ -396,6 +422,13 @@ enum DmStatus {
   SKIPPED_RATE_LIMIT
   SKIPPED_PLAN_LIMIT
   SKIPPED_NO_MATCH
+  /// The provider may already have accepted the message. Do not send again blindly.
+  UNKNOWN
+  SKIPPED_OPTOUT
+  SKIPPED_COOLDOWN
+  SKIPPED_WINDOW
+  SKIPPED_KILLSWITCH
+  SKIPPED_TEST
 }
 
 enum WebhookStatus {
@@ -444,4 +477,86 @@ model ZernioConnection {
 model PostbackDelivery {
   id String @id
   createdAt DateTime @default(now())
+}
+
+/// Emails allowed to create an account while INVITE_ONLY is on.
+model PlatformInvite {
+  id              String    @id @default(cuid())
+  email           String
+  token           String    @unique
+  expiresAt       DateTime
+  acceptedAt      DateTime?
+  revokedAt       DateTime?
+  invitedByUserId String?
+  createdAt       DateTime  @default(now())
+
+  invitedBy User? @relation("PlatformInvitesSent", fields: [invitedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([email])
+  @@index([invitedByUserId])
+}
+
+/// People who commented or messaged a connected Instagram account.
+/// Only the Instagram-scoped id and an optional display name are stored.
+model Contact {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  instagramUserId String
+  displayName     String?
+  optedOutAt      DateTime?
+  blockedAt       DateTime?
+  firstSeenAt     DateTime  @default(now())
+  lastSeenAt      DateTime  @default(now())
+
+  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, instagramUserId])
+  @@index([workspaceId])
+}
+
+/// Single global row. id is always "global".
+model KillSwitch {
+  id               String   @id
+  sendingDisabled  Boolean  @default(false)
+  reason           String?
+  updatedAt        DateTime @updatedAt
+  updatedByUserId  String?
+}
+
+model AuditLog {
+  id          String   @id @default(cuid())
+  workspaceId String?
+  actorUserId String?
+  action      String
+  targetType  String?
+  targetId    String?
+  metadata    Json?
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId])
+  @@index([createdAt])
+  @@index([actorUserId])
+}
+
+model DataDeletionRequest {
+  id               String    @id @default(cuid())
+  confirmationCode String    @unique
+  providerUserId   String?
+  status           String    @default("RECEIVED")
+  detail           String?
+  createdAt        DateTime  @default(now())
+  completedAt      DateTime?
+
+  @@index([providerUserId])
+}
+
+model DeliveryAttempt {
+  id        String   @id @default(cuid())
+  dmLogId   String
+  attempt   Int
+  outcome   String
+  httpStatus Int?
+  createdAt DateTime @default(now())
+
+  @@index([dmLogId])
 }

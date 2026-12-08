@@ -4,15 +4,15 @@
    Plain and functional. No gradients, glass, glow, or animation. */
 
 @theme inline {
-  --color-background: #ffffff;
-  --color-foreground: #18181b;
-  --color-surface: #f7f7f8;
-  --color-surface-hover: #efeff1;
-  --color-border: #e4e4e7;
-  --color-border-hover: #d4d4d8;
-  --color-muted: #71717a;
-  --color-accent: #f97316;
-  --color-accent-hover: #ea580c;
+  --color-background: #1a1a1a;
+  --color-foreground: #ffffff;
+  --color-surface: #242424;
+  --color-surface-hover: #2e2e2e;
+  --color-border: #3f3f3f;
+  --color-border-hover: #d4af37;
+  --color-muted: #d0d0d0;
+  --color-accent: #d4af37;
+  --color-accent-hover: #e3c45a;
   --color-success: #16a34a;
   --color-error: #dc2626;
   --color-warning: #d97706;
@@ -21,7 +21,7 @@
 }
 
 html {
-  color-scheme: light;
+  color-scheme: dark;
 }
 
 body {

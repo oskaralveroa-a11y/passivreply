@@ -168,17 +168,23 @@ export function foldDiacritics(text: string): string {
  *                         If false, partial matches are allowed (e.g. "linking" matches "link")
  * @returns Match result with the first matched keyword (if any)
  */
+export type KeywordMatchMode = "whole_word" | "contains" | "exact";
+
 export function matchKeywords(
   commentText: string,
   keywords: string[],
-  wholeWordMatch: boolean = true
+  wholeWordMatch: boolean = true,
+  mode?: KeywordMatchMode
 ): KeywordMatchResult {
+  const effective: KeywordMatchMode =
+    mode ?? (wholeWordMatch ? "whole_word" : "contains");
+
   if (!commentText || keywords.length === 0) {
     return { matched: false, matchedKeyword: null };
   }
 
   const cleanedText = foldDiacritics(
-    stripSpecialCharacters(normalizeArabicScript(commentText))
+    stripSpecialCharacters(normalizeArabicScript(commentText.normalize("NFKC")))
   ).toLowerCase();
 
   if (!cleanedText) {
@@ -187,7 +193,7 @@ export function matchKeywords(
 
   for (const keyword of keywords) {
     const cleanedKeyword = foldDiacritics(
-      stripSpecialCharacters(normalizeArabicScript(keyword))
+      stripSpecialCharacters(normalizeArabicScript(keyword.normalize("NFKC")))
     ).toLowerCase();
 
     if (!cleanedKeyword) continue;
@@ -202,14 +208,24 @@ export function matchKeywords(
       ? foldNumericHomoglyphs(cleanedKeyword)
       : cleanedKeyword;
 
-    if (wholeWordMatch) {
+    if (effective === "exact") {
+      // The whole comment, after the same normalisation as the keyword.
+      // "START!" becomes "START"; "Neustart" stays "Neustart".
+      if (compareText === compareKeyword) {
+        return { matched: true, matchedKeyword: keyword };
+      }
+      continue;
+    }
+
+    if (effective === "whole_word") {
       const escapedKeyword = compareKeyword.replace(
         /[.*+?^${}()|[\]\\]/g,
         "\\$&"
       );
       // Unicode-aware "whole word": the keyword must not be flanked by another
       // letter or number. Lookarounds replace ASCII `\b`, which never fires
-      // between two non-Latin characters.
+      // between two non-Latin characters. "START" therefore does not match
+      // "Neustart".
       const regex = new RegExp(
         `(?<![\\p{L}\\p{N}])${escapedKeyword}(?![\\p{L}\\p{N}])`,
         "iu"
@@ -217,10 +233,8 @@ export function matchKeywords(
       if (regex.test(compareText)) {
         return { matched: true, matchedKeyword: keyword };
       }
-    } else {
-      if (compareText.includes(compareKeyword)) {
-        return { matched: true, matchedKeyword: keyword };
-      }
+    } else if (compareText.includes(compareKeyword)) {
+      return { matched: true, matchedKeyword: keyword };
     }
   }
 

@@ -1,18 +1,21 @@
+import deCHCatalog from "./de-CH.json";
 import esCatalog from "./es.json";
 import ptBRCatalog from "./pt-BR.json";
 import ruCatalog from "./ru.json";
 import zhTW from "./zh-TW.json";
 
-export const LOCALE_COOKIE = "openreply-locale";
-export type Locale = "en" | "zh-TW" | "pt-BR" | "ru" | "es";
+export const LOCALE_COOKIE = "passivreply-locale";
+export type Locale = "en" | "de-CH" | "zh-TW" | "pt-BR" | "ru" | "es";
 export type MessageKey = keyof typeof zhTW;
 
 // Every catalog must translate exactly the same English keys. `satisfies` makes
 // a missing key a compile error instead of an `undefined` at render time.
+const deCH = deCHCatalog satisfies Record<MessageKey, string>;
 const ptBR = ptBRCatalog satisfies Record<MessageKey, string>;
 const ru = ruCatalog satisfies Record<MessageKey, string>;
 const es = esCatalog satisfies Record<MessageKey, string>;
 const catalogs: Record<Exclude<Locale, "en">, Record<MessageKey, string>> = {
+  "de-CH": deCH,
   "zh-TW": zhTW,
   "pt-BR": ptBR,
   ru,
@@ -20,7 +23,14 @@ const catalogs: Record<Exclude<Locale, "en">, Record<MessageKey, string>> = {
 };
 
 export function isLocale(value: unknown): value is Locale {
-  return value === "en" || value === "zh-TW" || value === "pt-BR" || value === "ru" || value === "es";
+  return (
+    value === "en" ||
+    value === "de-CH" ||
+    value === "zh-TW" ||
+    value === "pt-BR" ||
+    value === "ru" ||
+    value === "es"
+  );
 }
 
 export function resolveLocale(value: unknown): Locale {

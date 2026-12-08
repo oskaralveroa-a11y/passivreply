@@ -296,6 +296,20 @@ describe("matchKeywords — diacritics", () => {
     expect(matchKeywords("ガードください", ["ガード"], false).matched).toBe(true);
   });
 
+  it("matches START, start and START! as a whole word and not Neustart", () => {
+    for (const comment of ["START", "start", "START!"]) {
+      expect(matchKeywords(comment, ["START"], true).matched).toBe(true);
+      expect(matchKeywords(comment, ["START"], true, "whole_word").matched).toBe(true);
+      expect(matchKeywords(comment, ["START"], true, "exact").matched).toBe(true);
+    }
+    expect(matchKeywords("Neustart", ["START"], true).matched).toBe(false);
+    expect(matchKeywords("Neustart", ["START"], true, "whole_word").matched).toBe(false);
+    expect(matchKeywords("Neustart", ["START"], true, "exact").matched).toBe(false);
+    expect(matchKeywords("START bitte", ["START"], true, "exact").matched).toBe(false);
+    expect(matchKeywords("START bitte", ["START"], true, "whole_word").matched).toBe(true);
+    expect(matchKeywords("Neustart", ["START"], false, "contains").matched).toBe(true);
+  });
+
   it("should not match across different Cyrillic letters", () => {
     // "йод" and "иод" are different words; an unscoped fold would conflate them.
     expect(matchKeywords("иод", ["йод"], true).matched).toBe(false);

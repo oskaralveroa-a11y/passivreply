@@ -1,5 +1,6 @@
+import { createHash } from "node:crypto";
 import { prisma } from '@/lib/db/client';
-import { getDMQueue, MESSAGE_JOB_NAME, POSTBACK_JOB_NAME } from '@/lib/queue/client';
+import { commentJobId, getDMQueue, MESSAGE_JOB_NAME, POSTBACK_JOB_NAME } from '@/lib/queue/client';
 import { parseCommentEvents, parseMessageEvents, parsePostbackEvents, parseReadEvents } from '@/lib/meta/webhook';
 import { Prisma, type InstagramProvider } from '@/app/generated/prisma/client';
 
@@ -10,6 +11,33 @@ export async function processInstagramWebhook({ payload: incoming, provider, wor
   payload: InstagramPayload; provider: InstagramProvider; workspaceId?: string;
 }) {
   if (incoming.object !== 'instagram' || !Array.isArray(incoming.entry)) return;
+
+  const dedupKey = createHash("sha256")
+    .update(`${provider}:${JSON.stringify(incoming)}`)
+    .digest("hex");
+  let webhookEvent;
+  try {
+    webhookEvent = await prisma.webhookEvent.create({
+      data: {
+        dedupKey,
+        object: String(incoming.object),
+        payload: incoming as unknown as Prisma.InputJsonValue,
+        ...(workspaceId ? { workspaceId } : {}),
+        status: "PENDING",
+      },
+    });
+  } catch (error) {
+    if (
+      typeof error === "object" &&
+      error !== null &&
+      "code" in error &&
+      (error as { code?: string }).code === "P2002"
+    ) {
+      return;
+    }
+    throw error;
+  }
+
   const accounts = await prisma.instagramAccount.findMany({
     where: { instagramId: { in: incoming.entry.map(e => e.id) }, provider, ...(workspaceId ? { workspaceId } : {}) },
     select: { id: true, instagramId: true, workspaceId: true },
@@ -17,18 +45,17 @@ export async function processInstagramWebhook({ payload: incoming, provider, wor
   const accountMap = new Map(accounts.map(a => [a.instagramId, a]));
   const allowed = new Set(accountMap.keys());
   const payload = { ...incoming, entry: incoming.entry.filter(e => allowed.has(e.id)) };
-  if (!payload.entry.length) return;
-  const webhookEvent = await prisma.webhookEvent.create({
-    data: {
-      object:
-        typeof payload === "object" && payload && "object" in payload
-          ? String(payload.object)
-          : null,
-      payload: payload as unknown as Prisma.InputJsonValue,
-      ...(workspaceId ? { workspaceId } : {}),
-      status: "PENDING",
-    },
-  });
+  if (!payload.entry.length) {
+    await prisma.webhookEvent.update({
+      where: { id: webhookEvent.id },
+      data: {
+        status: "PROCESSED",
+        processedAt: new Date(),
+        errorMessage: "No connected Instagram account for this event",
+      },
+    });
+    return;
+  }
 
   try {
     const commentEvents = parseCommentEvents(
@@ -51,10 +78,11 @@ export async function processInstagramWebhook({ payload: incoming, provider, wor
           commenterName: event.commenterName,
           mediaId: event.mediaId,
           originalMediaId: event.originalMediaId,
+          commentedAt: event.commentedAt,
           source: "WEBHOOK",
         },
         {
-          jobId: `comment_${event.instagramAccountId}_${event.commentId}`,
+          jobId: commentJobId(event.instagramAccountId, event.commentId),
         }
       );
 

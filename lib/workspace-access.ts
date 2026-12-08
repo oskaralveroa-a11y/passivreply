@@ -11,6 +11,7 @@ export type WorkspaceContext = {
 };
 
 const ROLE_ORDER: Record<WorkspaceRole, number> = {
+  VIEWER: 0,
   MEMBER: 1,
   ADMIN: 2,
   OWNER: 3,
@@ -29,6 +30,11 @@ export function canManageWorkspace(role: WorkspaceRole) {
 
 export function canManageBilling(role: WorkspaceRole) {
   return role === "OWNER";
+}
+
+/** Viewers can open the workspace. Exports require a member or higher. */
+export function canExportWorkspaceData(role: WorkspaceRole) {
+  return hasWorkspaceRole(role, "MEMBER");
 }
 
 export async function getCurrentWorkspaceContext(): Promise<WorkspaceContext | null> {

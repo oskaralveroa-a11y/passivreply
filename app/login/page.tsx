@@ -1,4 +1,4 @@
-import { EMAIL_PROVIDER_ID, signIn } from "@/lib/auth";
+import { EMAIL_PROVIDER_ID, isGoogleAuthConfigured, signIn } from "@/lib/auth";
 import { getI18n } from "@/lib/i18n/server";
 import { getCampaignTemplate } from "@/lib/templates/campaign-templates";
 import { DemoNotice } from "@/components/demo-notice";
@@ -74,6 +74,13 @@ export default async function LoginPage({
     });
   }
 
+  async function googleSignIn() {
+    "use server";
+    await signIn("google", { redirectTo: callbackUrl });
+  }
+
+  const googleReady = isGoogleAuthConfigured();
+
   return (
     <div className={`${siteClass} auth`}>
       <Link href="/" className="auth-back body-5">
@@ -108,6 +115,14 @@ export default async function LoginPage({
                 <span className="caption-4 muted">{t("Template selected")}</span>
                 <p className="body-4">{selectedTemplate.title}</p>
               </div>
+            )}
+
+            {!checkEmail && googleReady && (
+              <form action={googleSignIn} className="mb-4">
+                <button type="submit" className="btn btn-primary button-md">
+                  Mit Google anmelden
+                </button>
+              </form>
             )}
 
             {!checkEmail && (

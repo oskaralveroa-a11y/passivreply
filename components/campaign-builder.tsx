@@ -38,6 +38,9 @@ interface LoadedCampaign {
   keywords: string[];
   matchAnyWord: boolean;
   wholeWordMatch?: boolean;
+  matchMode?: "EXACT" | "WHOLE_WORD" | "CONTAINS" | null;
+  cooldownMinutes?: number;
+  testMode?: boolean;
   dmTriggerEnabled: boolean;
   dmMessage: string;
   openingDmEnabled: boolean;
@@ -160,7 +163,9 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
 
   const [matchMode, setMatchMode] = useState<MatchMode>("specific");
   const [keywordText, setKeywordText] = useState("");
-  const [wholeWordMatch, setWholeWordMatch] = useState(true);
+  const [keywordRule, setKeywordRule] = useState<"EXACT" | "WHOLE_WORD" | "CONTAINS">("WHOLE_WORD");
+  const [cooldownMinutes, setCooldownMinutes] = useState(0);
+  const [testMode, setTestMode] = useState(false);
   const [dmTriggerEnabled, setDmTriggerEnabled] = useState(false);
 
   const [publicReplyEnabled, setPublicReplyEnabled] = useState(false);
@@ -262,7 +267,15 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
         setPostUrl(c.postUrl);
         setMatchMode(c.matchAnyWord ? "any" : "specific");
         setKeywordText(c.keywords.join(", "));
-        setWholeWordMatch(c.wholeWordMatch ?? true);
+        setKeywordRule(
+          c.matchMode === "EXACT" || c.matchMode === "CONTAINS" || c.matchMode === "WHOLE_WORD"
+            ? c.matchMode
+            : c.wholeWordMatch === false
+              ? "CONTAINS"
+              : "WHOLE_WORD"
+        );
+        setCooldownMinutes(c.cooldownMinutes ?? 0);
+        setTestMode(c.testMode ?? false);
         setDmTriggerEnabled(c.dmTriggerEnabled ?? false);
         setPublicReplyEnabled(c.publicReplyEnabled);
         setPublicReplyMessages(
@@ -411,7 +424,10 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
       pendingNextReel: triggerScope === "next",
       matchAnyWord: matchMode === "any",
       keywords: matchMode === "any" ? [] : keywords,
-      wholeWordMatch,
+      wholeWordMatch: keywordRule !== "CONTAINS",
+      matchMode: keywordRule,
+      cooldownMinutes,
+      testMode,
       dmTriggerEnabled,
       dmMessage,
       openingDmEnabled,
@@ -719,14 +735,37 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
                 className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-zinc-500 focus:border-accent/40 focus:outline-none"
               />
               <p className="text-xs text-muted">{t("Use commas to separate words")}</p>
-              <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
-                <span className="text-sm text-foreground">{t("Match part of a word")}</span>
-                <Toggle
-                  on={!wholeWordMatch}
-                  onToggle={() => setWholeWordMatch(!wholeWordMatch)}
+              <label className="block text-sm text-foreground">
+                {t("Keyword rule")}
+                <select
+                  value={keywordRule}
+                  onChange={(event) => {
+                    const value = event.target.value as "EXACT" | "WHOLE_WORD" | "CONTAINS";
+                    setKeywordRule(value);
+                  }}
+                  className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
+                >
+                  <option value="EXACT">{t("Exact match")}</option>
+                  <option value="WHOLE_WORD">{t("Whole word")}</option>
+                  <option value="CONTAINS">{t("Contains")}</option>
+                </select>
+              </label>
+              <label className="block text-sm text-foreground">
+                {t("Cooldown in minutes")}
+                <input
+                  type="number"
+                  min={0}
+                  max={10080}
+                  value={cooldownMinutes}
+                  onChange={(event) => setCooldownMinutes(Number(event.target.value) || 0)}
+                  className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm"
                 />
+              </label>
+              <div className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5">
+                <span className="text-sm text-foreground">{t("Test mode, no message is sent")}</span>
+                <Toggle on={testMode} onToggle={() => setTestMode(!testMode)} />
               </div>
-              {!wholeWordMatch && (
+              {keywordRule === "CONTAINS" && (
                 <p className="text-xs text-muted">
                   {t("Also fires when a keyword is part of a longer word, e.g. “link” in “links”.")}
                 </p>

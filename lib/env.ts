@@ -57,7 +57,24 @@ export function getMissingInstagramOAuthEnv(): string[] {
 }
 
 export function getMetaGraphApiVersion(): string {
+  // v25.0 shipped 18 Feb 2026 and stays available until 29 Jul 2028.
+  // Graph changelog checked 8 Dec 2026: latest is v27.0 (4 Nov 2026).
+  // The default stays v25.0 because that is the version this codebase was
+  // written and tested against. Set META_GRAPH_API_VERSION=v27.0 after
+  // checking the Meta app dashboard.
   return process.env.META_GRAPH_API_VERSION ?? "v25.0";
+}
+
+export function googleClientId(): string | undefined {
+  return process.env.AUTH_GOOGLE_ID || process.env.GOOGLE_CLIENT_ID || undefined;
+}
+
+export function googleClientSecret(): string | undefined {
+  return process.env.AUTH_GOOGLE_SECRET || process.env.GOOGLE_CLIENT_SECRET || undefined;
+}
+
+export function isGoogleAuthConfigured(): boolean {
+  return Boolean(googleClientId() && googleClientSecret());
 }
 
 // Meta apps created from October 2026 only offer "API setup with Unified

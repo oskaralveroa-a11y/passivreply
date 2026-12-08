@@ -96,6 +96,8 @@ describe("parseCommentEvents", () => {
       commenterId: "user_789",
       commenterName: "testuser",
       mediaId: "media_101",
+      originalMediaId: undefined,
+      commentedAt: "2009-02-13T23:31:30.000Z",
     });
   });
 

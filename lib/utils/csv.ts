@@ -1,4 +1,28 @@
 /**
+ * Spreadsheet formula injection: a cell that starts with = + - @ or a tab
+ * is executed by Excel and Google Sheets when opened. Prefix those cells.
+ */
+export function neutralizeSpreadsheetFormula(value: string): string {
+  if (/^[\t\r\n ]*[=+\-@]/.test(value)) return `'${value}`;
+  return value;
+}
+
+function csvCell(value: string): string {
+  const safe = neutralizeSpreadsheetFormula(value);
+  if (/[",\n\r]/.test(safe)) return `"${safe.replace(/"/g, '""')}"`;
+  return safe;
+}
+
+/** RFC-style CSV row. Header and body both go through the formula guard. */
+export function toCsv(headers: string[], rows: string[][]): string {
+  const lines = [
+    headers.map(csvCell).join(","),
+    ...rows.map((row) => row.map((cell) => csvCell(cell ?? "")).join(",")),
+  ];
+  return `${lines.join("\n")}\n`;
+}
+
+/**
  * Minimal CSV parser for the campaign importer.
  *
  * Handles quoted fields, commas and newlines inside quotes, and escaped

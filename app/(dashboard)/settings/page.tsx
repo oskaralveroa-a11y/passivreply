@@ -29,10 +29,10 @@ interface SettingsData {
 }
 
 interface WorkspaceMembersData {
-  currentUserRole: "OWNER" | "ADMIN" | "MEMBER";
+  currentUserRole: "OWNER" | "ADMIN" | "MEMBER" | "VIEWER";
   members: Array<{
     id: string;
-    role: "OWNER" | "ADMIN" | "MEMBER";
+    role: "OWNER" | "ADMIN" | "MEMBER" | "VIEWER";
     createdAt: string;
     user: {
       id: string;
@@ -43,7 +43,7 @@ interface WorkspaceMembersData {
   invitations: Array<{
     id: string;
     email: string;
-    role: "OWNER" | "ADMIN" | "MEMBER";
+    role: "OWNER" | "ADMIN" | "MEMBER" | "VIEWER";
     inviteUrl: string;
     expiresAt: string;
   }>;
