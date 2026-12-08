@@ -3,12 +3,18 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
+// Prisma 7 reads the migration URL here. The runtime client in lib/db/client.ts
+// uses DATABASE_URL on its own. On Supabase those are different endpoints:
+// migrations need a session or direct connection (port 5432). The transaction
+// pooler (port 6543) rejects the locks Prisma Migrate uses.
+const migrationUrl = process.env.DIRECT_URL || process.env.DATABASE_URL;
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    url: migrationUrl,
   },
 });

@@ -5,11 +5,20 @@ const globalForPrisma = globalThis as unknown as {
   prisma?: PrismaClient;
 };
 
+function databaseUrlForThisProcess(): string {
+  const pooled = process.env.DATABASE_URL;
+  const direct = process.env.DIRECT_URL;
+  // The worker is one long-lived process. Session or direct (port 5432) is the
+  // right Supabase endpoint for it. Vercel keeps DATABASE_URL on the
+  // transaction pooler (port 6543).
+  if (process.env.DATABASE_CONNECTION === "session" && direct) return direct;
+  if (pooled) return pooled;
+  if (direct) return direct;
+  throw new Error("DATABASE_URL environment variable is required");
+}
+
 function createPrismaClient() {
-  const databaseUrl = process.env.DATABASE_URL;
-  if (!databaseUrl) {
-    throw new Error("DATABASE_URL environment variable is required");
-  }
+  const databaseUrl = databaseUrlForThisProcess();
 
   // Without an explicit cap, pg.Pool opens up to 10 connections per process and
   // the adapter was only given the connection string. On serverless every warm
