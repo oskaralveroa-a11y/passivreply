@@ -67,8 +67,8 @@ Der Google-Redirect ist geprüft. Der Klick im Consent-Screen ist noch offen, de
 - Tests: Signatur abgelehnt und Challenge in den Unit-Tests und per curl. Keyword START, start, START!, nicht Neustart. Öffentliche Antwort nur nach `SENT`, nicht bei fehlgeschlagener DM (`__tests__/dm-worker.test.ts`).
 - Fehler: keine in den Tests.
 - Kosten: 0.
-- Blocker: `BLOCKIERT` für OAuth und einen echten Webhook, solange keine Meta-App existiert. Scope-Differenz bleibt offen, siehe unten.
-- Nächste Aktion: `INSTAGRAM_PROVIDER=zernio`, `ZERNIO_API_KEY` und `ZERNIO_WEBHOOK_SECRET` auf der Preview. Webhook `{PREVIEW}/api/zernio/webhook`, Ereignisse `comment.received`, `message.received`, `message.read`. Der Meta-Pfad bleibt der Default, solange die Variable nicht gesetzt ist.
+- Blocker: Zernio-Modus ist auf Preview und Development aktiv (`INSTAGRAM_PROVIDER=zernio`, `ZERNIO_API_KEY`, `ZERNIO_WEBHOOK_SECRET`). @passivstrategie ist in Zernio verbunden, Konto `6b18319e8da0c3ea31e09551`. Der Webhook ist noch nicht registriert. Der Meta-Pfad bleibt im Code der Default, wenn die Variable fehlt.
+- Nächste Aktion: In Zernio den Webhook auf `https://passivreply-git-cursor-passivre-66b298-oskars-projects-9732db4b.vercel.app/api/zernio/webhook` legen. Ereignisse: `comment.received`, `message.received`, `message.read`. Signatur `X-Zernio-Signature`. Danach in PassivReply unter «Instagram verbinden» das Konto mit dem Workspace verknüpfen. Hobby-Cron für den Poller: täglich 08:15 UTC.
 
 ### 5 Worker — IN ARBEIT
 
@@ -115,4 +115,4 @@ Der Google-Redirect ist geprüft. Der Klick im Consent-Screen ist noch offen, de
 
 ## Wiederaufnahme
 
-Zernio ist der vorgesehene Instagram-Weg. Webhook-Pfad: `/api/zernio/webhook`. In Zernio abonnieren: `comment.received`, `message.received`, `message.read`. Signatur-Header `X-Zernio-Signature`, Geheimnis `ZERNIO_WEBHOOK_SECRET`. Fallback: `GET /api/cron/zernio-comments` mit `Authorization: Bearer CRON_SECRET`. In den Einstellungen «Instagram verbinden», sobald `INSTAGRAM_PROVIDER=zernio` und `ZERNIO_API_KEY` auf der Preview stehen. Der Meta-Pfad bleibt bei leerer Variable. Nichts nach Production deployen und nichts mergen ohne Freigabe.
+Zernio-Modus ist auf Preview und Development aktiv. @passivstrategie ist in Zernio verbunden (Konto `6b18319e8da0c3ea31e09551`). Webhook noch eintragen: `https://passivreply-git-cursor-passivre-66b298-oskars-projects-9732db4b.vercel.app/api/zernio/webhook` für `comment.received`, `message.received`, `message.read`. Hobby-Cron des Pollers: täglich 08:15 UTC. Danach das Konto in PassivReply verknüpfen. Nichts nach Production deployen und nichts mergen ohne Freigabe.
