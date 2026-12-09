@@ -29,15 +29,17 @@ export default async function DashboardLayout({
   }
 
   const active = await getActiveWorkspaceForUser(session.user.id);
-  const actor = await prisma.user.findUnique({
-    where: { id: session.user.id },
-    select: { platformRole: true },
-  });
-  const accounts = await prisma.instagramAccount.findMany({
-    where: linkedAccountWhere(active.workspace.id),
-    orderBy: { connectedAt: "desc" },
-    select: { username: true },
-  });
+  const [actor, accounts] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { platformRole: true },
+    }),
+    prisma.instagramAccount.findMany({
+      where: linkedAccountWhere(active.workspace.id),
+      orderBy: { connectedAt: "desc" },
+      select: { username: true },
+    }),
+  ]);
 
   return (
     <I18nProvider locale={locale}>

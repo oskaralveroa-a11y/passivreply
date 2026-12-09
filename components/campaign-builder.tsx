@@ -239,7 +239,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
 
   // Load accounts (both modes need them for the preview username + selector).
   useEffect(() => {
-    fetch("/api/dashboard/stats")
+    fetch("/api/instagram/accounts", { cache: "no-store" })
       .then((r) => r.json())
       .then((payload) => {
         if (!payload.success) return;
@@ -258,12 +258,12 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   // Prefill when editing.
   useEffect(() => {
     if (mode !== "edit" || !campaignId) return;
-    fetch("/api/automations", { cache: "no-store" })
+    fetch(`/api/automations?view=editor&id=${encodeURIComponent(campaignId)}`, { cache: "no-store" })
       .then((r) => r.json())
       .then((payload) => {
         if (!payload.success) return setNotFound(true);
-        const c = (payload.data as LoadedCampaign[]).find((x) => x.id === campaignId);
-        if (!c) return setNotFound(true);
+        const c = payload.data as LoadedCampaign;
+        if (!c?.id) return setNotFound(true);
         setName(c.name);
         setSelectedAccountId(c.instagramAccountId);
         setTriggerScope(
@@ -323,7 +323,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   useEffect(() => {
     if (!selectedAccountId) return;
     let cancelled = false;
-    fetch("/api/automations", { cache: "no-store" })
+    fetch("/api/automations?view=picker", { cache: "no-store" })
       .then((r) => r.json())
       .then((payload) => {
         if (cancelled || !payload.success) return;
