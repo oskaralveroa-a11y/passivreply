@@ -8,7 +8,7 @@ import type { KeywordMatchMode } from "@/lib/utils/keyword-matcher";
 /** Meta private replies: 7 days after the comment, except Live (not modelled here). */
 export const PRIVATE_REPLY_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Whole-word opt-out. Documented in the privacy draft. */
+/** Whole-word opt-out. Documented on the privacy page. */
 export const OPT_OUT_KEYWORDS = ["stop", "stopp", "abmelden", "unsubscribe"] as const;
 
 export type SendBlockReason =

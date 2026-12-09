@@ -99,12 +99,12 @@ Der Google-Redirect ist geprüft. Der Klick im Consent-Screen ist noch offen, de
 
 ### 8 Öffentlichkeit — TODO
 
-- Commit: Rechtsseiten sind Entwürfe mit Platzhaltern (`2dcf2b49`).
+- Rechtsseiten: Betreiberangaben von Oskar Alver, privater Gebrauch. Keine Platzhalter mehr. Meta-Freigabe bleibt offen. `INVITE_ONLY` bleibt an.
 - Tests: keine App-Review.
 - Fehler: keine.
 - Kosten: 0.
-- Blocker: `BLOCKIERT`. Meta-Freigabe, Google-Produktion und Betreiberangaben fehlen. `INVITE_ONLY` bleibt an.
-- Nächste Aktion: keine, bevor Oskar die öffentlichen Angaben und die Freigabe gibt.
+- Blocker: `BLOCKIERT` für eine öffentliche Freigabe. Meta-Freigabe und Google-Produktion fehlen. Die Betreiberangaben sind eingetragen. `INVITE_ONLY` bleibt an.
+- Nächste Aktion: keine öffentliche Freigabe, bevor Oskar Meta und Google dafür freigibt.
 
 ## Offene Prüfpunkte
 

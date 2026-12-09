@@ -1,40 +1,48 @@
 import type { Metadata } from "next";
 import LegalShell from "@/components/legal-shell";
+import { OPERATOR, PRIVATE_USE_NOTICE } from "@/lib/legal/operator";
 
 export const metadata: Metadata = {
   title: "Nutzungsbedingungen — PassivReply",
-  description: "Entwurf der Nutzungsbedingungen für PassivReply.",
+  description: "Nutzungsbedingungen der privaten PassivReply-Instanz. Nur persönlicher Gebrauch und Tests.",
 };
 
 export default function TermsPage() {
   return (
     <LegalShell
       title="Nutzungsbedingungen"
-      description="Entwurf. Der Betreiber [BETREIBER_NAME], Schweiz, ersetzt die Platzhalter, bevor die Instanz öffentlich genutzt wird."
-      updatedAt="8. Dezember 2026"
+      description={`Diese Bedingungen gelten für die private Instanz von ${OPERATOR.name}, ${OPERATOR.city}. Sie begründen kein öffentliches Angebot und keinen Vertrag.`}
+      notice={PRIVATE_USE_NOTICE}
+      updatedAt="9. Dezember 2026"
     >
       <section>
-        <h2 className="text-2xl font-semibold">Software</h2>
+        <h2 className="text-2xl font-semibold">Privater Gebrauch</h2>
         <p className="mt-3">
-          PassivReply ist selbst betriebene Software. Sie sendet Instagram-Nachrichten nur über die offizielle API und nur für Konten, die der Workspace verbunden hat. Meta-Regeln, Fenster und Limiten gelten zusätzlich. Es gibt keine Zusage über Zustellung, Reichweite oder Einkommen.
+          PassivReply dient nur dem persönlichen Gebrauch und Testzwecken. Eine kommerzielle Nutzung, ein öffentliches Angebot und ein kostenpflichtiger Dienst sind nicht vorgesehen. Es kommt kein Vertrag zustande. Wer die Instanz öffnet oder sich anmeldet, akzeptiert diese Beschränkung.
         </p>
       </section>
       <section>
-        <h2 className="text-2xl font-semibold">Konten</h2>
+        <h2 className="text-2xl font-semibold">Zugang nur auf Einladung</h2>
         <p className="mt-3">
-          Die Registrierung ist auf eingeladene Personen beschränkt, bis der Betreiber sie öffnet. Wer einlädt, bleibt für die Inhalte der Kampagnen verantwortlich, einschliesslich Affiliate-Hinweisen, wenn ein Angebot verlinkt wird.
+          Neue Konten brauchen eine Einladung, solange die Einladungspflicht eingeschaltet ist. Sie ist standardmässig an. {OPERATOR.name} kann eine Einladung verweigern und einen bestehenden Zugang jederzeit beenden, ohne Angabe von Gründen und ohne Frist. Ein Anspruch auf Zugang oder auf weiteren Betrieb besteht nicht.
         </p>
       </section>
       <section>
-        <h2 className="text-2xl font-semibold">Untersagt</h2>
+        <h2 className="text-2xl font-semibold">Instagram und Meta</h2>
         <p className="mt-3">
-          Massen-Nachrichten an Follower, Umgehung von Opt-out, irreführende Texte, Scraping und jede Nutzung ausserhalb der Meta-Plattformbedingungen.
+          Wer eine Kampagne einrichtet, hält die Regeln von Instagram und Meta ein. Nachrichten laufen nur über die offizielle Schnittstelle, im aktuellen Betrieb über Zernio, und nur für Konten, die der Workspace ausdrücklich verknüpft hat. Untersagt sind Massen-Nachrichten an Follower, das Umgehen einer Abmeldung, irreführende Texte, Scraping und jede Nutzung ausserhalb der Plattformbedingungen.
         </p>
       </section>
       <section>
-        <h2 className="text-2xl font-semibold">Haftung</h2>
+        <h2 className="text-2xl font-semibold">Keine Gewähr</h2>
         <p className="mt-3">
-          Die Software wird ohne Zusicherung bereitgestellt, siehe MIT-Lizenz der Ursprungsautoren. Der Betreiber haftet im Rahmen des zwingenden Schweizer Rechts. Hosting-Kosten und Meta-Sperren trägt der Betreiber der Instanz.
+          Die Software wird ohne Zusicherung bereitgestellt, siehe MIT-Lizenz der Ursprungsautoren. Es gibt keine Garantie für Verfügbarkeit, Zustellung, Reichweite oder ein bestimmtes Ergebnis. {OPERATOR.name} haftet nur, soweit das zwingende Schweizer Recht das verlangt. Hosting und Sperren durch Instagram oder Meta trägt der Betreiber dieser Instanz.
+        </p>
+      </section>
+      <section>
+        <h2 className="text-2xl font-semibold">Recht und Gerichtsstand</h2>
+        <p className="mt-3">
+          Es gilt schweizerisches Recht. Gerichtsstand ist der Sitz des Betreibers in {OPERATOR.city}, Kanton Zürich, soweit kein zwingender Gerichtsstand entgegensteht.
         </p>
       </section>
     </LegalShell>

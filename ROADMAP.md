@@ -14,7 +14,7 @@ Etappen 0 bis 8 und ihr Status stehen in `STATUS.md`. Diese Datei hält nur die 
 | 5 Worker | Queue, Neustart, Retries, Dedup | Retries und Dedup getestet, kein VM-Neustart. Offen: `lib/queue/dm-worker.ts` muss den Workspace-Simulationsmodus respektieren, bevor ein Worker genutzt wird. |
 | 6 Preview | HTTPS, mobile UI, Rollback | nicht deployt |
 | 7 Live-Test | ein freigegebener Kommentar, genau eine DM | nicht freigegeben |
-| 8 Öffentlichkeit | Meta-Freigabe, Datenschutz, Betreiberfreigabe | Entwürfe, Registrierung bleibt zu |
+| 8 Öffentlichkeit | Meta-Freigabe, Datenschutz, Betreiberfreigabe | Betreiberangaben eingetragen, Registrierung bleibt zu |
 
 ## Phasen aus der Spezifikation
 
@@ -39,7 +39,7 @@ Im Code vorhanden und mit Tests abgedeckt, aber nicht in einer laufenden Produkt
 - Plattform-Admin nur serverseitig, Einladungen, Einladungspflicht standardmässig.
 - Isolation über `workspace_id` in den Abfragen. Postgres Row Level Security ist nicht aktiv. Die Anwendung prüft den Workspace, die Datenbank erzwingt es nicht zusätzlich.
 - Administration mit Not-Aus, Einladungen, Audit.
-- Datenschutz-, AGB-, Impressum- und Löschentwürfe mit Platzhaltern.
+- Datenschutz, Nutzungsbedingungen, Impressum und Datenlöschung nennen Oskar Alver, Rüti, und den privaten Gebrauch.
 - CSV-Export mit Schutz vor Formel-Injection.
 
 Offen: produktive Einladungsmails, vollständiges RLS, Übersetzen jedes geerbten Hilfetextes ist geschehen, einzelne geerbte Zernio-Texte bleiben als optionale Alt-Verbindung sichtbar.
