@@ -96,7 +96,7 @@ const Ico = {
 /* ----------------------------- helpers ----------------------------- */
 
 function renderMessage(text: string, hasLink: boolean, linkUrl: string | undefined, linkPlaceholder: string) {
-  const withName = text.replace(/\{username\}/g, SAMPLE_USER);
+  const withName = text.replace(/\{(?:username|name)\}/gi, SAMPLE_USER);
   return withName.split(/(\{link\})/g).map((part, i) =>
     part === "{link}" ? (
       <span
@@ -376,15 +376,15 @@ function DmScreen({
             <div className="flex items-end gap-2">
               <Avatar url={avatarUrl} size={24} />
               <div className="max-w-[80%] overflow-hidden rounded-2xl rounded-bl-md bg-zinc-800">
-                <p className="whitespace-pre-wrap px-3 py-2 text-sm">{openingDmMessage || t("Your opening message…")}</p>
+                <p className="whitespace-pre-wrap px-3 py-2 text-sm">{openingDmMessage || "Schön, dass du da bist. Tippe auf die Schaltfläche, dann kommt der Link."}</p>
                 <div className="mx-1.5 mb-1.5 rounded-xl bg-zinc-700 px-4 py-1.5 text-center text-sm font-medium text-white">
-                  {openingDmButtonLabel || t("Button label")}
+                  {openingDmButtonLabel || "Link zeigen"}
                 </div>
               </div>
             </div>
             <div className="flex justify-end">
               <div className="rounded-2xl rounded-br-md bg-accent px-3 py-2 text-sm">
-                {openingDmButtonLabel || t("Button label")}
+                {openingDmButtonLabel || "Link zeigen"}
               </div>
             </div>
           </>
@@ -396,16 +396,16 @@ function DmScreen({
               <div className="max-w-[80%] overflow-hidden rounded-2xl rounded-bl-md bg-zinc-800">
                 <p className="whitespace-pre-wrap px-3 py-2 text-sm">
                   {followPromptMessage ||
-                    "quick favor before i send your link. i don't make any money from this, it's free. if you want to support me, just don't unfollow after, and star the repo on github if it helps you. tap the button once you're following and i'll send it over"}
+                    "Folge kurz dem Konto und tippe dann auf die Schaltfläche. Danach kommt der Link."}
                 </p>
                 <div className="mx-1.5 mb-1.5 rounded-xl bg-zinc-700 px-4 py-1.5 text-center text-sm font-medium text-white">
-                  {followPromptButtonLabel || "i'm following"}
+                  {followPromptButtonLabel || "Ich folge"}
                 </div>
               </div>
             </div>
             <div className="flex justify-end">
               <div className="rounded-2xl rounded-br-md bg-accent px-3 py-2 text-sm">
-                {followPromptButtonLabel || "i'm following"}
+                {followPromptButtonLabel || "Ich folge"}
               </div>
             </div>
           </>
@@ -424,7 +424,7 @@ function DmScreen({
                 {(!showCard || bodyText) && (
                   <p className="whitespace-pre-wrap px-3 py-2 text-sm">
                     {!revealMessage
-                      ? t("Write a message")
+                      ? "Hier ist dein Link."
                       : showCard
                         ? bodyText
                         : renderMessage(revealMessage, hasLink, linkUrl, t("your link"))}
@@ -433,11 +433,11 @@ function DmScreen({
                 {showCard && (
                   <>
                     <div className="mx-1.5 mb-1.5 rounded-xl bg-zinc-700 px-4 py-1.5 text-center text-sm font-medium text-white">
-                      {linkButtonLabel || "Open link"}
+                      {linkButtonLabel || "Link öffnen"}
                     </div>
                     {hasSecondLink && (
                       <div className="mx-1.5 mb-1.5 rounded-xl bg-zinc-700 px-4 py-1.5 text-center text-sm font-medium text-white">
-                        {secondLinkButtonLabel || "Open link"}
+                        {secondLinkButtonLabel || "Mehr Infos"}
                       </div>
                     )}
                   </>
@@ -458,8 +458,8 @@ function DmScreen({
               <div className="max-w-[80%] rounded-2xl rounded-bl-md bg-zinc-800 px-3 py-2">
                 <p className="whitespace-pre-wrap text-sm">
                   {followUpMessage.trim()
-                    ? followUpMessage.replace(/\{username\}/g, SAMPLE_USER)
-                    : t("Btw just wanted to say thanks for following me, I appreciate the support 🙌")}
+                    ? followUpMessage.replace(/\{(?:username|name)\}/gi, SAMPLE_USER)
+                    : "Danke, dass du den Link geöffnet hast. Wenn eine Frage offen ist, schreib einfach."}
                 </p>
               </div>
             </div>
