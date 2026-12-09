@@ -1,55 +1,19 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useSimulationState } from "@/components/simulation-state";
 
 export default function SimulationControls() {
-  const router = useRouter();
-  const [on, setOn] = useState(true);
-  const [lockedByEnv, setLockedByEnv] = useState(false);
-  const [canManage, setCanManage] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [confirmOff, setConfirmOff] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const { enabled: on, lockedByEnv, canManage, busy, error: switchError, requestChange } = useSimulationState();
   const [text, setText] = useState("");
   const [username, setUsername] = useState("");
+  const [testing, setTesting] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    fetch("/api/workspace/simulation", { cache: "no-store" })
-      .then((response) => response.json())
-      .then((payload) => {
-        if (!payload.success) return;
-        setOn(Boolean(payload.data.enabled));
-        setLockedByEnv(Boolean(payload.data.lockedByEnv));
-        setCanManage(Boolean(payload.data.canManage));
-        setReady(true);
-      })
-      .catch(() => setError("Simulationsmodus konnte nicht geladen werden."));
-  }, []);
-
-  async function save(enabledNext: boolean) {
-    setBusy(true);
-    setError(null);
-    const response = await fetch("/api/workspace/simulation", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ enabled: enabledNext }),
-    });
-    const payload = await response.json();
-    if (!payload.success) setError("Schalter konnte nicht gespeichert werden.");
-    else {
-      setOn(payload.data.enabled);
-      setConfirmOff(false);
-      router.refresh();
-    }
-    setBusy(false);
-  }
-
   async function runTest(event: React.FormEvent) {
     event.preventDefault();
-    setBusy(true);
+    setTesting(true);
     setError(null);
     setResult(null);
     const response = await fetch("/api/workspace/simulation/test", {
@@ -66,10 +30,8 @@ export default function SimulationControls() {
           (payload.data.publicReply ? ` Öffentliche Antwort: ${payload.data.publicReply}` : "")
       );
     }
-    setBusy(false);
+    setTesting(false);
   }
-
-  if (!ready && !error) return null;
 
   return (
     <section className="panel rounded p-4 sm:p-6 space-y-4">
@@ -91,7 +53,7 @@ export default function SimulationControls() {
         <button
           type="button"
           disabled={busy}
-          onClick={() => (on ? setConfirmOff(true) : void save(true))}
+          onClick={requestChange}
           className="bg-[#D4AF37] px-4 py-2 text-sm font-semibold text-[#1A1A1A] disabled:opacity-60"
         >
           {on ? "Echten Versand einschalten" : "Simulation einschalten"}
@@ -105,22 +67,6 @@ export default function SimulationControls() {
           .
         </p>
       )}
-      {confirmOff && (
-        <div className="space-y-3 rounded border border-[#D4AF37] bg-[#1A1A1A] p-4 text-white">
-          <p className="text-sm">
-            Simulation ausschalten und echten Versand aktivieren? Danach können echte Nachrichten gesendet werden
-            {lockedByEnv ? ", sobald der globale Not-Aus aus ist" : ""}.
-          </p>
-          <div className="flex gap-2">
-            <button type="button" disabled={busy} onClick={() => void save(false)} className="bg-[#D4AF37] px-3 py-2 text-sm font-semibold text-[#1A1A1A]">
-              Ausschalten
-            </button>
-            <button type="button" onClick={() => setConfirmOff(false)} className="border border-white/30 px-3 py-2 text-sm">
-              Abbrechen
-            </button>
-          </div>
-        </div>
-      )}
       {canManage && (
         <form onSubmit={runTest} className="space-y-3 border-t border-border pt-4">
           <h3 className="text-sm font-semibold">Simulation testen</h3>
@@ -128,13 +74,14 @@ export default function SimulationControls() {
           <input id="sim-user" value={username} onChange={(event) => setUsername(event.target.value)} required maxLength={80} className="w-full rounded border border-border bg-background px-3 py-2 text-sm" />
           <label className="block text-sm" htmlFor="sim-text">Kommentar</label>
           <textarea id="sim-text" value={text} onChange={(event) => setText(event.target.value)} required maxLength={1000} rows={3} className="w-full rounded border border-border bg-background px-3 py-2 text-sm" />
-          <button type="submit" disabled={busy} className="bg-[#D4AF37] px-4 py-2 text-sm font-semibold text-[#1A1A1A] disabled:opacity-60">
+          <button type="submit" disabled={busy || testing} className="bg-[#D4AF37] px-4 py-2 text-sm font-semibold text-[#1A1A1A] disabled:opacity-60">
             Simulation testen
           </button>
         </form>
       )}
       {result && <p className="text-sm">{result}</p>}
       {error && <p className="text-sm text-error">{error}</p>}
+      {switchError && <p className="text-sm text-error">{switchError}</p>}
     </section>
   );
 }

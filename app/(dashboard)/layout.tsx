@@ -8,6 +8,7 @@ import { getActiveWorkspaceForUser } from "@/lib/active-workspace";
 import { canCreateAdditionalWorkspace } from "@/lib/workspace-policy";
 import { zernioDryRunEnv } from "@/lib/processing-mode";
 import { linkedAccountWhere } from "@/lib/instagram-accounts";
+import { canManageWorkspace } from "@/lib/workspace-access";
 
 export const dynamic = "force-dynamic";
 
@@ -55,7 +56,9 @@ export default async function DashboardLayout({
         }))}
         instagramUsername={accounts[0]?.username ?? null}
         instagramAccountCount={accounts.length}
-        simulationOn={active.workspace.simulationMode || zernioDryRunEnv()}
+        simulationMode={active.workspace.simulationMode}
+        canManageSimulation={canManageWorkspace(active.role)}
+        simulationLocked={zernioDryRunEnv()}
       >
         {children}
       </DashboardShell>
