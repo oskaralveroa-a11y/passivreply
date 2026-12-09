@@ -8,6 +8,10 @@ import {
 import { zernioDryRunEnv } from "@/lib/processing-mode";
 import type { InstagramContext, ZernioContext } from "./context";
 
+function refuseDryRun() {
+  if (zernioDryRunEnv()) throw new Error("ZERNIO_DRY_RUN");
+}
+
 type Button =
   | { type: "url"; title: string; url: string }
   | { type: "postback"; title: string; payload: string };
@@ -90,6 +94,7 @@ export async function sendPrivateReply({
   message: string;
   postId?: string;
 }) {
+  refuseDryRun();
   if (context.provider === "META")
     return meta.sendPrivateReply(
       context,
@@ -117,6 +122,7 @@ export async function sendPrivateReplyWithButton({
   payload: string;
   postId?: string;
 }) {
+  refuseDryRun();
   if (context.provider === "META")
     return meta.sendPrivateReplyWithButton(
       context,
@@ -150,6 +156,7 @@ export async function sendDirectMessageWithButton({
   buttonTitle: string;
   payload: string;
 }) {
+  refuseDryRun();
   if (context.provider === "META")
     return meta.sendDirectMessageWithButton(
       context,
@@ -182,6 +189,7 @@ export async function sendPrivateReplyWithLinkButton({
   buttons: meta.LinkButton[];
   postId?: string;
 }) {
+  refuseDryRun();
   if (context.provider === "META")
     return meta.sendPrivateReplyWithLinkButton(
       context,
@@ -210,6 +218,7 @@ export async function sendDirectMessage({
   userId: string;
   message: string;
 }) {
+  refuseDryRun();
   if (context.provider === "META")
     return meta.sendDirectMessage(
       context,
@@ -233,6 +242,7 @@ export async function sendDirectMessageWithLinkButton({
   text: string;
   buttons: meta.LinkButton[];
 }) {
+  refuseDryRun();
   if (context.provider === "META")
     return meta.sendDirectMessageWithLinkButton(
       context,
@@ -260,9 +270,9 @@ export async function sendCommentReply({
   message: string;
   postId?: string;
 }) {
+  refuseDryRun();
   if (context.provider === "META")
     return meta.sendCommentReply(context, commentId, message);
-  if (zernioDryRunEnv()) throw new Error("ZERNIO_DRY_RUN");
   const result = await zernioRequest<{ data: { commentId: string } }>({
     apiKey: context.apiKey,
     path: `/inbox/comments/${encodeURIComponent(postId ?? commentId)}`,

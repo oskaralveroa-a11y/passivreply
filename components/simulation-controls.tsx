@@ -74,12 +74,17 @@ export default function SimulationControls() {
   return (
     <section className="panel rounded p-4 sm:p-6 space-y-4">
       <h2 className="text-base font-semibold">Simulationsmodus</h2>
+      <p className={`text-sm font-medium ${on ? "text-[#D4AF37]" : "text-white"}`}>
+        {on
+          ? "Simulation aktiv – es werden keine echten Nachrichten gesendet"
+          : "Echter Versand aktiv"}
+      </p>
       <p className="text-sm text-muted">
-        Sandbox für diesen Workspace. Solange er an ist, wird keine echte Direktnachricht verschickt.
+        Jeder Workspace entscheidet das selbst. Solange die Simulation an ist, geht keine Nachricht an Instagram.
       </p>
       {lockedByEnv && (
         <p className="text-sm">
-          ZERNIO_DRY_RUN sperrt den Versand zusätzlich. Der Schalter allein gibt ihn nicht frei.
+          Der globale Not-Aus sperrt den Versand zusätzlich. Der Schalter allein gibt ihn nicht frei.
         </p>
       )}
       {canManage ? (
@@ -89,16 +94,22 @@ export default function SimulationControls() {
           onClick={() => (on ? setConfirmOff(true) : void save(true))}
           className="bg-[#D4AF37] px-4 py-2 text-sm font-semibold text-[#1A1A1A] disabled:opacity-60"
         >
-          {on ? "Simulationsmodus ausschalten" : "Simulationsmodus einschalten"}
+          {on ? "Echten Versand einschalten" : "Simulation einschalten"}
         </button>
       ) : (
-        <p className="text-sm text-muted">Nur Inhaber und Admins können den Schalter ändern. Er ist {on ? "an" : "aus"}.</p>
+        <p className="text-sm text-muted">
+          Nur Inhaber und Admins können den Schalter ändern.{" "}
+          {on
+            ? "Simulation aktiv – es werden keine echten Nachrichten gesendet"
+            : "Echter Versand aktiv"}
+          .
+        </p>
       )}
       {confirmOff && (
         <div className="space-y-3 rounded border border-[#D4AF37] bg-[#1A1A1A] p-4 text-white">
           <p className="text-sm">
-            Simulationsmodus ausschalten? Danach können echte Direktnachrichten verschickt werden
-            {lockedByEnv ? ", sobald ZERNIO_DRY_RUN aus ist" : ""}.
+            Simulation ausschalten und echten Versand aktivieren? Danach können echte Nachrichten gesendet werden
+            {lockedByEnv ? ", sobald der globale Not-Aus aus ist" : ""}.
           </p>
           <div className="flex gap-2">
             <button type="button" disabled={busy} onClick={() => void save(false)} className="bg-[#D4AF37] px-3 py-2 text-sm font-semibold text-[#1A1A1A]">

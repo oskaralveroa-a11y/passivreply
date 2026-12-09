@@ -91,6 +91,7 @@ export async function ensureWorkspaceForUser(
     data: {
       name: workspaceName,
       ownerId: userId,
+      simulationMode: true,
       members: {
         create: {
           userId,

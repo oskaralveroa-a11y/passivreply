@@ -67,6 +67,7 @@ import { TRACKED_LINK_ORDER } from "@/lib/tracking/link-order";
 import { hashRecipientId } from "@/lib/tracking/server";
 
 import { ZernioApiError } from "@/lib/zernio/client";
+import { sendsBlocked } from "@/lib/processing-mode";
 
 // How long to wait before re-checking a follow that came back false: one
 // delay per re-check, each counted from the previous check.
@@ -223,6 +224,48 @@ type RevealAutomation = {
  * button-tap (postback) path and the DM keyword-trigger path — both already
  * have an open conversation with the user, so neither uses a private reply.
  */
+function deliveryBlocked(workspace: { simulationMode?: boolean } | null | undefined) {
+  return sendsBlocked(workspace?.simulationMode === true);
+}
+
+async function logSimulated(input: {
+  workspaceId: string;
+  automationId: string;
+  instagramAccountId: string;
+  commenterId: string;
+  commenterName?: string | null;
+  commentText: string;
+  commentId: string;
+  matchedKeyword?: string | null;
+  note: string;
+}) {
+  await prisma.dmLog.upsert({
+    where: {
+      automationId_commentId: {
+        automationId: input.automationId,
+        commentId: input.commentId,
+      },
+    },
+    create: {
+      workspaceId: input.workspaceId,
+      automationId: input.automationId,
+      instagramAccountId: input.instagramAccountId,
+      commenterId: input.commenterId,
+      commenterName: input.commenterName ?? null,
+      commentText: input.commentText,
+      commentId: input.commentId,
+      matchedKeyword: input.matchedKeyword ?? null,
+      status: "SIMULATED",
+      errorMessage: input.note,
+    },
+    update: {
+      status: "SIMULATED",
+      errorMessage: input.note,
+      matchedKeyword: input.matchedKeyword ?? null,
+    },
+  });
+}
+
 async function sendRevealDirectMessage({
   accessToken,
   automation,
@@ -489,6 +532,40 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           errorMessage: block,
           matchedKeyword: matchResult.matchedKeyword,
         },
+      });
+      continue;
+    }
+
+    if (deliveryBlocked(automation.workspace)) {
+      const dmText = renderMessageWithTracking({
+        message: automation.dmMessage,
+        commenterName,
+        trackedLinks: automation.trackedLinks,
+      });
+      const replyPool =
+        automation.publicReplyMessages.length > 0
+          ? automation.publicReplyMessages
+          : automation.publicReplyMessage
+            ? [automation.publicReplyMessage]
+            : [];
+      const reply =
+        automation.publicReplyEnabled && replyPool[0]
+          ? renderMessageWithTracking({
+              message: replyPool[0],
+              commenterName,
+              trackedLinks: automation.trackedLinks,
+            })
+          : null;
+      await logSimulated({
+        workspaceId: automation.workspaceId,
+        automationId: automation.id,
+        instagramAccountId: automation.instagramAccountId,
+        commenterId,
+        commenterName,
+        commentText,
+        commentId,
+        matchedKeyword: matchResult.matchedKeyword,
+        note: reply ? `${dmText}\nÖffentliche Antwort danach: ${reply}` : dmText,
       });
       continue;
     }
@@ -1148,6 +1225,24 @@ async function processPostback(job: Job<ProcessPostbackJob>): Promise<void> {
     return;
   }
 
+  if (deliveryBlocked(automation.workspace)) {
+    const note = renderMessageWithTracking({
+      message: automation.dmMessage,
+      commenterName: null,
+      trackedLinks: automation.trackedLinks,
+    });
+    await logSimulated({
+      workspaceId: automation.workspaceId,
+      automationId: automation.id,
+      instagramAccountId: automation.instagramAccountId,
+      commenterId: userId,
+      commentText: payload,
+      commentId: `reveal:${userId}`,
+      note,
+    });
+    return;
+  }
+
   // Duplicate sends are enabled: every button tap re-sends the reveal
   // instead of only firing once per person.
   const dedupeId = `reveal:${userId}`;
@@ -1458,7 +1553,7 @@ async function processFollowUp(job: Job<ProcessFollowUpJob>): Promise<void> {
 
   const automation = await prisma.automation.findFirst({
     where: { id: automationId, isActive: true, ...connectionScope(job.data) },
-    include: { instagramAccount: true },
+    include: { instagramAccount: true, workspace: true },
   });
 
   if (
@@ -1468,6 +1563,23 @@ async function processFollowUp(job: Job<ProcessFollowUpJob>): Promise<void> {
     automation.instagramAccount.instagramId !== instagramAccountId ||
     !hasInstagramCredentials(automation.instagramAccount)
   ) {
+    return;
+  }
+
+  if (deliveryBlocked(automation.workspace)) {
+    await logSimulated({
+      workspaceId: automation.workspaceId,
+      automationId: automation.id,
+      instagramAccountId: automation.instagramAccountId,
+      commenterId: userId,
+      commenterName,
+      commentText: "follow-up",
+      commentId: `followup:${userId}`,
+      note: renderMessageWithoutLink({
+        message: automation.followUpMessage,
+        commenterName: commenterName ?? null,
+      }),
+    });
     return;
   }
 
@@ -1540,6 +1652,24 @@ async function processMessage(job: Job<ProcessMessageJob>): Promise<void> {
         );
 
     if (!matchResult.matched) continue;
+
+    if (deliveryBlocked(automation.workspace)) {
+      await logSimulated({
+        workspaceId: automation.workspaceId,
+        automationId: automation.id,
+        instagramAccountId: automation.instagramAccountId,
+        commenterId: senderId,
+        commentText: messageText,
+        commentId: dedupeId,
+        matchedKeyword: matchResult.matchedKeyword,
+        note: renderMessageWithTracking({
+          message: automation.dmMessage,
+          commenterName: null,
+          trackedLinks: automation.trackedLinks,
+        }),
+      });
+      continue;
+    }
 
     const existingLog = await prisma.dmLog.findUnique({
       where: {

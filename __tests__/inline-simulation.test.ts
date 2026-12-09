@@ -107,6 +107,40 @@ describe("inline Zernio processing", () => {
     expect(sendPrivateReply).not.toHaveBeenCalled();
   });
 
+  it("does not send when the workspace is simulating, even if dry-run is off", async () => {
+    process.env.INSTAGRAM_PROVIDER = "zernio";
+    process.env.ZERNIO_DRY_RUN = "false";
+    await deliverCommentInline({
+      instagramId: "ig",
+      commentId: "c1",
+      commentText: "START",
+      commenterId: "person",
+      mediaId: "post",
+    });
+    expect(sendPrivateReply).not.toHaveBeenCalled();
+    expect(sendCommentReply).not.toHaveBeenCalled();
+    expect(prisma.dmLog.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "SIMULATED" }) })
+    );
+  });
+
+  it("does not send when dry-run is on, even if simulation is off", async () => {
+    process.env.INSTAGRAM_PROVIDER = "zernio";
+    process.env.ZERNIO_DRY_RUN = "true";
+    vi.mocked(prisma.automation.findMany).mockResolvedValue([
+      { ...automation, workspace: { simulationMode: false } },
+    ] as never);
+    await deliverCommentInline({
+      instagramId: "ig",
+      commentId: "c1",
+      commentText: "START",
+      commenterId: "person",
+      mediaId: "post",
+    });
+    expect(sendPrivateReply).not.toHaveBeenCalled();
+    expect(sendCommentReply).not.toHaveBeenCalled();
+  });
+
   it("sends the private reply and then the public reply when simulation is off", async () => {
     process.env.INSTAGRAM_PROVIDER = "zernio";
     process.env.ZERNIO_DRY_RUN = "false";
