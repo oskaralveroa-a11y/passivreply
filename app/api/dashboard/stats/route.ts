@@ -25,6 +25,8 @@ export async function GET(request: NextRequest) {
   const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const weekStart = new Date(todayStart);
   weekStart.setDate(weekStart.getDate() - 7);
+  const chartStart = new Date(todayStart);
+  chartStart.setDate(chartStart.getDate() - 6);
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const requestedInstagramAccountId =
     request.nextUrl.searchParams.get("instagramAccountId");
@@ -53,6 +55,7 @@ export async function GET(request: NextRequest) {
     recentLogs,
     user,
     contactRows,
+    sentTimes,
   ] = await Promise.all([
     prisma.workspace.findUnique({
       where: { id: workspaceId },
@@ -156,6 +159,15 @@ export async function GET(request: NextRequest) {
       distinct: ["commenterId"],
       select: { commenterId: true },
     }),
+    prisma.dmLog.findMany({
+      where: {
+        workspaceId,
+        status: "SENT",
+        createdAt: { gte: chartStart },
+        ...accountFilter,
+      },
+      select: { createdAt: true },
+    }),
   ]);
 
   const dailyDMs: { date: string; count: number }[] = [];
@@ -164,16 +176,9 @@ export async function GET(request: NextRequest) {
     dayStart.setDate(dayStart.getDate() - i);
     const dayEnd = new Date(dayStart);
     dayEnd.setDate(dayEnd.getDate() + 1);
-
-    const count = await prisma.dmLog.count({
-      where: {
-        workspaceId,
-        status: "SENT",
-        createdAt: { gte: dayStart, lt: dayEnd },
-        ...accountFilter,
-      },
-    });
-
+    const count = sentTimes.filter(
+      (row) => row.createdAt >= dayStart && row.createdAt < dayEnd
+    ).length;
     dailyDMs.push({
       date: dayStart.toLocaleDateString("en-US", { weekday: "short" }),
       count,

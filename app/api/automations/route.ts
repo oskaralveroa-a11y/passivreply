@@ -146,6 +146,34 @@ export async function GET(request: NextRequest) {
       { status: 401 }
     );
   }
+  const view = request.nextUrl.searchParams.get("view");
+  if (view === "picker") {
+    const rows = await prisma.automation.findMany({
+      where: { workspaceId },
+      select: { id: true, name: true, postId: true, instagramAccountId: true },
+      orderBy: { createdAt: "desc" },
+    });
+    return NextResponse.json({ success: true, data: rows });
+  }
+  if (view === "editor") {
+    const id = request.nextUrl.searchParams.get("id");
+    if (!id) {
+      return NextResponse.json({ success: false, error: "Campaign not found" }, { status: 404 });
+    }
+    const automation = await prisma.automation.findFirst({
+      where: { id, workspaceId },
+      include: {
+        trackedLinks: {
+          select: { destinationUrl: true, label: true },
+          orderBy: TRACKED_LINK_ORDER,
+        },
+      },
+    });
+    if (!automation) {
+      return NextResponse.json({ success: false, error: "Campaign not found" }, { status: 404 });
+    }
+    return NextResponse.json({ success: true, data: automation });
+  }
   const instagramAccountId =
     request.nextUrl.searchParams.get("instagramAccountId");
   const accountFilter =
