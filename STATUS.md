@@ -118,6 +118,8 @@ Der Google-Redirect ist geprüft. Der Klick im Consent-Screen ist noch offen, de
 
 08.12.2026 18:25: Echte Test-DM erfolgreich (Kommentar TEST von @ki_statt_ueberstunden → DM gesendet). Danach ZERNIO_DRY_RUN=true und Simulationsmodus wieder an.
 
+09.12.2026: Kampagnen-Editor hat pro Textfeld deutsche Vorschläge. Die Vorschau zeigt keine englischen Standardtexte mehr. Versand und Simulationsmodus sind unverändert.
+
 ## Wiederaufnahme
 
 Zernio-Modus ist auf Preview und Development aktiv. @passivstrategie ist in Zernio verbunden (Konto `6b18319e8da0c3ea31e09551`). Webhook noch eintragen: `https://passivreply-git-cursor-passivre-66b298-oskars-projects-9732db4b.vercel.app/api/zernio/webhook` für `comment.received`, `message.received`, `message.read`. Hobby-Cron des Pollers: täglich 08:15 UTC. Die Pipeline läuft ohne Worker inline. Die freigegebene Test-DM von 18:25 ist durch. `ZERNIO_DRY_RUN=true` und der Workspace-Simulationsmodus sind wieder an. Echte DMs erst nach neuer Freigabe. Nichts nach Production deployen und nichts mergen ohne Freigabe.
