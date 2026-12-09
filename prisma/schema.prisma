@@ -19,6 +19,8 @@ model User {
   /// the email matches PLATFORM_OWNER_EMAIL at account creation, or by a
   /// server-side update.
   platformRole  PlatformRole @default(NONE)
+  /// Platform admin can block sign-in without deleting the person.
+  disabled      Boolean   @default(false)
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

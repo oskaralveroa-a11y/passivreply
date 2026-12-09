@@ -125,6 +125,13 @@ export const authConfig = {
           ?.email_verified;
         if (verified !== true) return false;
       }
+      if (user.email) {
+        const existing = await prisma.user.findFirst({
+          where: { email: { equals: user.email, mode: "insensitive" } },
+          select: { disabled: true },
+        });
+        if (existing?.disabled) return false;
+      }
       return registrationAllowed(user?.email);
     },
     async session({ session, user }) {
