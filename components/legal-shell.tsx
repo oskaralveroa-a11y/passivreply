@@ -1,15 +1,18 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import LegalFooter from "@/components/legal-footer";
 
 export default function LegalShell({
   title,
   description,
   updatedAt,
+  notice,
   children,
 }: {
   title: string;
   description: string;
   updatedAt: string;
+  notice?: string;
   children: ReactNode;
 }) {
   return (
@@ -18,14 +21,20 @@ export default function LegalShell({
         <Link href="/" className="text-xl font-semibold">
           Passiv<span className="text-[#D4AF37]">Reply</span>
         </Link>
-        <Link href="/login" className="text-sm">Login</Link>
+        <Link href="/login" className="text-sm">
+          Login
+        </Link>
       </header>
       <main className="mx-auto max-w-3xl space-y-6 px-6 pb-16">
-        <p className="text-sm text-[#D4AF37]">Entwurf, Stand {updatedAt}. Keine Rechtsberatung und keine Garantie der Rechtskonformität.</p>
+        <p className="text-sm text-zinc-400">Stand {updatedAt}</p>
+        {notice ? (
+          <p className="border border-[#D4AF37] px-4 py-3 text-sm text-[#D4AF37]">{notice}</p>
+        ) : null}
         <h1 className="text-4xl font-semibold">{title}</h1>
         <p className="text-lg text-zinc-200">{description}</p>
         <div className="space-y-8 text-lg leading-relaxed text-zinc-100">{children}</div>
       </main>
+      <LegalFooter width="max-w-3xl" />
     </div>
   );
 }

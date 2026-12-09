@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import LegalFooter from "@/components/legal-footer";
 import { isGoogleAuthConfigured, signIn } from "@/lib/auth";
 
 export const metadata: Metadata = {
@@ -160,17 +161,7 @@ export default async function HomePage() {
         </section>
       </main>
 
-      <footer className="border-t border-white/10">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-6 py-10 text-sm text-zinc-200 md:flex-row md:justify-between">
-          <p>PassivReply. Kontakt: [KONTAKT_EMAIL]</p>
-          <nav aria-label="Rechtliches" className="flex flex-wrap gap-4">
-            <Link href="/privacy">Datenschutz</Link>
-            <Link href="/terms">Nutzungsbedingungen</Link>
-            <Link href="/impressum">Impressum</Link>
-            <Link href="/data-deletion">Datenlöschung</Link>
-          </nav>
-        </div>
-      </footer>
+      <LegalFooter />
     </div>
   );
 }
