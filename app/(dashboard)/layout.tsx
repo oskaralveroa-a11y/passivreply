@@ -45,6 +45,7 @@ export default async function DashboardLayout({
         workspaceName={active.workspace.name}
         activeWorkspaceId={active.workspace.id}
         canCreateWorkspace={canCreateAdditionalWorkspace(actor?.platformRole)}
+        isPlatformAdmin={actor?.platformRole === "PLATFORM_ADMIN"}
         workspaces={active.memberships.map((membership) => ({
           id: membership.workspace.id,
           name: membership.workspace.name,

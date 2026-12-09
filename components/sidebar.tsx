@@ -36,6 +36,7 @@ interface SidebarProps {
   workspaces: WorkspaceOption[];
   activeWorkspaceId: string;
   canCreateWorkspace: boolean;
+  isPlatformAdmin: boolean;
 }
 
 export default function Sidebar({
@@ -45,6 +46,7 @@ export default function Sidebar({
   workspaces,
   activeWorkspaceId,
   canCreateWorkspace,
+  isPlatformAdmin,
 }: SidebarProps) {
   const { t } = useI18n();
   const pathname = usePathname();
@@ -101,6 +103,20 @@ export default function Sidebar({
               </Link>
             );
           })}
+          {isPlatformAdmin && (
+            <Link
+              href="/admin/usage"
+              onClick={onClose}
+              aria-current={pathname === "/admin/usage" ? "page" : undefined}
+              className={`block px-3 py-2.5 rounded text-sm ${
+                pathname === "/admin/usage"
+                  ? "bg-[#D4AF37] font-medium text-[#1A1A1A]"
+                  : "text-[#D4AF37] hover:bg-surface-hover"
+              }`}
+            >
+              Nutzung
+            </Link>
+          )}
         </nav>
 
         <div className="px-5 py-4 border-t border-border">

@@ -12,6 +12,7 @@ interface DashboardShellProps {
   activeWorkspaceId: string;
   workspaces: WorkspaceOption[];
   canCreateWorkspace: boolean;
+  isPlatformAdmin: boolean;
   instagramUsername: string | null;
   instagramAccountCount: number;
   simulationOn: boolean;
@@ -23,6 +24,7 @@ export default function DashboardShell({
   activeWorkspaceId,
   workspaces,
   canCreateWorkspace,
+  isPlatformAdmin,
   instagramUsername,
   instagramAccountCount,
   simulationOn,
@@ -40,6 +42,7 @@ export default function DashboardShell({
         workspaces={workspaces}
         activeWorkspaceId={activeWorkspaceId}
         canCreateWorkspace={canCreateWorkspace}
+        isPlatformAdmin={isPlatformAdmin}
       />
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
