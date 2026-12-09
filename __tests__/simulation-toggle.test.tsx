@@ -1,4 +1,3 @@
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -18,22 +17,21 @@ function view(props: {
   locked?: boolean;
 }) {
   return renderToStaticMarkup(
-    createElement(SimulationStateProvider, {
-      workspaceId: "ws",
-      initialEnabled: props.enabled,
-      initialCanManage: props.canManage,
-      initialLocked: props.locked ?? false,
-      children: createElement(
-        "div",
-        null,
-        createElement(TopBar, {
-          onMenuClick: () => undefined,
-          instagramUsername: "passivstrategie",
-          instagramAccountCount: 1,
-        }),
-        createElement(SimulationBanner)
-      ),
-    })
+    <SimulationStateProvider
+      workspaceId="ws"
+      initialEnabled={props.enabled}
+      initialCanManage={props.canManage}
+      initialLocked={props.locked ?? false}
+    >
+      <div>
+        <TopBar
+          onMenuClick={() => undefined}
+          instagramUsername="passivstrategie"
+          instagramAccountCount={1}
+        />
+        <SimulationBanner />
+      </div>
+    </SimulationStateProvider>
   );
 }
 
