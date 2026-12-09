@@ -3,6 +3,7 @@ import { getCurrentWorkspaceId } from "@/lib/auth";
 import { prisma } from "@/lib/db/client";
 import { getDMQueue } from "@/lib/queue/client";
 import { getWorkerAlerts, getWorkerHealth } from "@/lib/ops/worker-health";
+import { processingMode } from "@/lib/processing-mode";
 
 export const runtime = "nodejs";
 
@@ -95,6 +96,7 @@ export async function GET() {
     success: true,
     data: {
       queueCounts,
+      workerRequired: processingMode() === "queue",
       workerHealth,
       workerAlerts,
       webhookFailures,

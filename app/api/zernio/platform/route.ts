@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db/client";
-import { getBaseUrl, instagramProviderMode, zernioApiKeyFromEnv } from "@/lib/env";
+import { instagramProviderMode, zernioApiKeyFromEnv } from "@/lib/env";
 import { canManageWorkspace, getCurrentWorkspaceContext } from "@/lib/workspace-access";
 import { linkedAccountWrite, listZernioInstagramAccounts, unlinkAccountPatch } from "@/lib/zernio/platform-accounts";
 
@@ -13,27 +13,27 @@ export async function GET() {
   if (mode !== "zernio") {
     return NextResponse.json({ success: true, data: { mode, accounts: [], webhookUrl: null } });
   }
-  const apiKey = zernioApiKeyFromEnv();
-  if (!apiKey) {
-    return NextResponse.json({
-      success: true,
-      data: { mode, accounts: [], webhookUrl: null, error: "ZERNIO_API_KEY fehlt" },
-    });
-  }
-  const remote = await listZernioInstagramAccounts(apiKey);
   const linked = await prisma.instagramAccount.findMany({
-    where: { workspaceId: context.workspaceId, provider: "ZERNIO" },
-    select: { zernioAccountId: true, explicitlyLinked: true },
+    where: {
+      workspaceId: context.workspaceId,
+      provider: "ZERNIO",
+      explicitlyLinked: true,
+      zernioAccountId: { not: null },
+    },
+    select: { zernioAccountId: true, username: true, name: true, profilePictureUrl: true },
+    orderBy: { connectedAt: "desc" },
   });
-  const linkedIds = new Set(
-    linked.filter((row) => row.explicitlyLinked).map((row) => row.zernioAccountId)
-  );
   return NextResponse.json({
     success: true,
     data: {
       mode,
-      webhookUrl: new URL("/api/zernio/webhook", getBaseUrl()).toString(),
-      accounts: remote.map((account) => ({ ...account, linked: linkedIds.has(account.id) })),
+      accounts: linked.map((account) => ({
+        id: account.zernioAccountId,
+        username: account.username,
+        name: account.name,
+        profilePictureUrl: account.profilePictureUrl,
+        linked: true,
+      })),
     },
   });
 }

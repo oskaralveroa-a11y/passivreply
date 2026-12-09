@@ -169,9 +169,11 @@ export default function SettingsPage() {
       {/* Surfaces the ?instagram= code the OAuth routes redirect back with.
           Needs a Suspense boundary: useSearchParams in a prerendered client
           page fails the production build without one. */}
-      <Suspense fallback={null}>
-        <InstagramConnectNotice />
-      </Suspense>
+      {instagramMode === "meta" && (
+        <Suspense fallback={null}>
+          <InstagramConnectNotice />
+        </Suspense>
+      )}
 
       <section className="panel rounded p-4 sm:p-6 space-y-3">
         <h2 className="text-base font-semibold">Workspace</h2>
@@ -292,7 +294,7 @@ export default function SettingsPage() {
           </div>
         </div>
 
-        {instagramMode !== "zernio" && (
+        {instagramMode === "meta" && (
         <div className="mt-6 pt-4 border-t border-border flex gap-3">
           <a
             href="/api/instagram/connect"

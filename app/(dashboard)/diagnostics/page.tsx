@@ -3,9 +3,11 @@
 import { useI18n } from "@/lib/i18n/provider";
 import { useEffect, useState } from "react";
 import StatusBadge from "@/components/status-badge";
+import { describeWorkerTile } from "@/lib/ops/worker-tile";
 
 interface DiagnosticsData {
   queueCounts: Record<string, number>;
+  workerRequired?: boolean;
   workerHealth: {
     healthy: boolean;
     ageMs: number | null;
@@ -120,6 +122,10 @@ export default function DiagnosticsPage() {
     data?.workerHealth.ageMs == null
       ? null
       : Math.round(data.workerHealth.ageMs / 1000);
+  const workerTile = describeWorkerTile({
+    required: data?.workerRequired !== false,
+    healthy: Boolean(data?.workerHealth.healthy),
+  });
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
@@ -147,15 +153,21 @@ export default function DiagnosticsPage() {
           </p>
           <p
             className={`mt-3 text-2xl font-bold ${
-              data?.workerHealth.healthy ? "text-success" : "text-warning"
+              workerTile.tone === "ok" ? "text-success" : "text-warning"
             }`}
           >
-            {data?.workerHealth.healthy ? t("Healthy") : t("Needs attention")}
+            {workerTile.kind === "inline"
+              ? workerTile.title
+              : workerTile.kind === "healthy"
+                ? t("Healthy")
+                : t("Needs attention")}
           </p>
           <p className="mt-2 text-xs text-muted">
-            {workerAgeSeconds == null
-              ? t("No heartbeat found")
-              : t("Last heartbeat {seconds}s ago", { seconds: workerAgeSeconds })}
+            {workerTile.kind === "inline"
+              ? workerTile.detail
+              : workerAgeSeconds == null
+                ? t("No heartbeat found")
+                : t("Last heartbeat {seconds}s ago", { seconds: workerAgeSeconds })}
           </p>
         </div>
         {["waiting", "active", "delayed", "failed"].map((key) => (
