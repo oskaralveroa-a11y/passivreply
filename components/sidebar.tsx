@@ -105,18 +105,32 @@ export default function Sidebar({
             );
           })}
           {isPlatformAdmin && (
-            <Link
-              href="/admin/usage"
-              onClick={onClose}
-              aria-current={pathname === "/admin/usage" ? "page" : undefined}
-              className={`block px-3 py-2.5 rounded text-sm ${
-                pathname === "/admin/usage"
-                  ? "bg-[#D4AF37] font-medium text-[#1A1A1A]"
-                  : "text-[#D4AF37] hover:bg-surface-hover"
-              }`}
-            >
-              Nutzung
-            </Link>
+            <>
+              <Link
+                href="/admin/usage"
+                onClick={onClose}
+                aria-current={pathname === "/admin/usage" ? "page" : undefined}
+                className={`block px-3 py-2.5 rounded text-sm ${
+                  pathname === "/admin/usage"
+                    ? "bg-[#D4AF37] font-medium text-[#1A1A1A]"
+                    : "text-[#D4AF37] hover:bg-surface-hover"
+                }`}
+              >
+                Nutzung
+              </Link>
+              <Link
+                href="/admin/users"
+                onClick={onClose}
+                aria-current={pathname === "/admin/users" ? "page" : undefined}
+                className={`block px-3 py-2.5 rounded text-sm ${
+                  pathname === "/admin/users"
+                    ? "bg-[#D4AF37] font-medium text-[#1A1A1A]"
+                    : "text-[#D4AF37] hover:bg-surface-hover"
+                }`}
+              >
+                Benutzer
+              </Link>
+            </>
           )}
         </nav>
 
