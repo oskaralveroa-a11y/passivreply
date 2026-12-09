@@ -8,6 +8,7 @@
 
 import LanguageSwitcher from "@/components/language-switcher";
 import WorkspaceSwitcher, { type WorkspaceOption } from "@/components/workspace-switcher";
+import { signOutToLogin } from "@/lib/auth-sign-out";
 import { useI18n } from "@/lib/i18n/provider";
 import Link from "next/link";
 import Image from "next/image";
@@ -119,7 +120,10 @@ export default function Sidebar({
           )}
         </nav>
 
-        <div className="px-5 py-4 border-t border-border">
+        <div
+          className="px-5 pt-4 border-t border-border"
+          style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom))" }}
+        >
           <WorkspaceSwitcher
             workspaces={workspaces.length > 0 ? workspaces : [{ id: activeWorkspaceId, name: workspaceName, role: "OWNER" }]}
             activeWorkspaceId={activeWorkspaceId}
@@ -142,6 +146,14 @@ export default function Sidebar({
               className="m-2"
             />
           </a>
+          <form action={signOutToLogin} className="mt-4">
+            <button
+              type="submit"
+              className="w-full rounded border border-[#D4AF37] bg-[#1A1A1A] px-3 py-2.5 text-sm font-medium text-[#D4AF37] hover:bg-[#D4AF37] hover:text-[#1A1A1A]"
+            >
+              Abmelden
+            </button>
+          </form>
         </div>
       </aside>
     </>
