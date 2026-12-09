@@ -12,7 +12,6 @@ type ListedAccount = {
 
 export function ZernioPlatformConnect({ canManage }: { canManage: boolean }) {
   const [accounts, setAccounts] = useState<ListedAccount[] | null>(null);
-  const [webhookUrl, setWebhookUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -22,7 +21,6 @@ export function ZernioPlatformConnect({ canManage }: { canManage: boolean }) {
       .then((payload) => {
         if (!payload.success || payload.data?.mode !== "zernio") return;
         setAccounts(payload.data.accounts ?? []);
-        setWebhookUrl(payload.data.webhookUrl ?? null);
         setError(payload.data.error ?? null);
       })
       .catch(() => setError("Konten konnten nicht geladen werden."));
@@ -49,33 +47,13 @@ export function ZernioPlatformConnect({ canManage }: { canManage: boolean }) {
     setBusy(null);
   }
 
-  async function link(accountId: string) {
-    setBusy(accountId);
-    setError(null);
-    const response = await fetch("/api/zernio/platform", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accountId }),
-    });
-    const payload = await response.json();
-    if (!payload.success) setError("Konto konnte nicht verknüpft werden.");
-    else window.location.reload();
-    setBusy(null);
-  }
-
   return (
     <section className="panel rounded p-4 sm:p-6 space-y-4">
-      <h2 className="text-base font-semibold">Instagram verbinden</h2>
-      <p className="text-sm text-muted">
-        Die Konten kommen aus Zernio. PassivReply speichert die Konto-ID, den Namen und das Profilbild. Kein Instagram-Token.
-      </p>
-      {webhookUrl && (
-        <p className="text-sm break-all">
-          Webhook in Zernio: <span className="text-[#D4AF37]">{webhookUrl}</span>
-        </p>
-      )}
+      <h2 className="text-base font-semibold">Instagram</h2>
       {error && <p className="text-sm text-error">{error}</p>}
-      {accounts.length === 0 && <p className="text-sm text-muted">Kein Instagram-Konto in Zernio gefunden.</p>}
+      {accounts.length === 0 && (
+        <p className="text-sm text-muted">Noch kein Instagram-Account verbunden</p>
+      )}
       <ul className="space-y-3">
         {accounts.map((account) => (
           <li key={account.id} className="flex items-center justify-between gap-3">
@@ -85,7 +63,7 @@ export function ZernioPlatformConnect({ canManage }: { canManage: boolean }) {
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={account.profilePictureUrl} alt="" className="h-8 w-8 rounded-full object-cover" />
               ) : null}
-              @{account.username}
+              Verbunden: @{account.username}
             </span>
             {account.linked && canManage ? (
               <button
@@ -96,19 +74,8 @@ export function ZernioPlatformConnect({ canManage }: { canManage: boolean }) {
               >
                 Verknüpfung lösen
               </button>
-            ) : account.linked ? (
-              <span className="text-xs text-muted">Verknüpft</span>
-            ) : canManage ? (
-              <button
-                type="button"
-                disabled={busy === account.id}
-                onClick={() => void link(account.id)}
-                className="bg-[#D4AF37] px-3 py-2 text-sm font-semibold text-[#1A1A1A] disabled:opacity-60"
-              >
-                Verknüpfen
-              </button>
             ) : (
-              <span className="text-xs text-muted">Nur Inhaber oder Admin</span>
+              <span className="text-xs text-muted">Verknüpft</span>
             )}
           </li>
         ))}
