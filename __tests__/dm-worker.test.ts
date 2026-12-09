@@ -2205,3 +2205,78 @@ it("does not post the public reply when the private reply fails", async () => {
   await expect(getProcessor()(createMockJob())).rejects.toThrow();
   expect(sendCommentReply).not.toHaveBeenCalled();
 });
+
+describe("DM Worker — workspace simulation and dry-run", () => {
+  const simulated = {
+    ...mockAutomation,
+    workspace: { id: "workspace_123", simulationMode: true },
+  };
+  const live = {
+    ...mockAutomation,
+    workspace: { id: "workspace_123", simulationMode: false },
+  };
+
+  afterEach(() => {
+    delete process.env.ZERNIO_DRY_RUN;
+    delete process.env.INSTAGRAM_PROVIDER;
+  });
+
+  it("does not send when simulation is on, even if dry-run is off", async () => {
+    process.env.INSTAGRAM_PROVIDER = "zernio";
+    process.env.ZERNIO_DRY_RUN = "false";
+    mockPrisma.automation.findMany.mockResolvedValue([simulated]);
+    await getProcessor()(createMockJob());
+    expect(mockSendPrivateReply).not.toHaveBeenCalled();
+    expect(mockSendDirectMessage).not.toHaveBeenCalled();
+    expect(mockPrisma.dmLog.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ status: "SIMULATED" }),
+        update: expect.objectContaining({ status: "SIMULATED" }),
+      })
+    );
+  });
+
+  it("does not send when dry-run is on, even if simulation is off", async () => {
+    process.env.INSTAGRAM_PROVIDER = "zernio";
+    process.env.ZERNIO_DRY_RUN = "true";
+    mockPrisma.automation.findMany.mockResolvedValue([live]);
+    await getProcessor()(createMockJob());
+    expect(mockSendPrivateReply).not.toHaveBeenCalled();
+    expect(mockSendDirectMessage).not.toHaveBeenCalled();
+    expect(mockPrisma.dmLog.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({ status: "SIMULATED" }),
+      })
+    );
+  });
+
+  it("does not send a queued follow-up while the workspace is simulating", async () => {
+    process.env.ZERNIO_DRY_RUN = "false";
+    mockPrisma.automation.findFirst.mockResolvedValue({
+      ...live,
+      workspace: { id: "workspace_123", simulationMode: true },
+      followUpEnabled: true,
+      followUpMessage: "Danke fürs Öffnen.",
+    });
+    await getProcessor()({
+      name: "process-followup",
+      id: "follow_1",
+      attemptsMade: 0,
+      data: {
+        instagramAccountId: "ig_456",
+        userId: "commenter_999",
+        automationId: "auto_789",
+        commenterName: "Ada",
+      },
+    });
+    expect(mockSendDirectMessage).not.toHaveBeenCalled();
+    expect(mockPrisma.dmLog.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          status: "SIMULATED",
+          commentId: "followup:commenter_999",
+        }),
+      })
+    );
+  });
+});

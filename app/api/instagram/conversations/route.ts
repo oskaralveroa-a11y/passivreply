@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentWorkspaceId } from "@/lib/auth";
+import { prisma } from "@/lib/db/client";
 import { getWorkspaceInstagramAccount } from "@/lib/instagram-accounts";
+import { sendsBlocked } from "@/lib/processing-mode";
 import {
   getConversations,
   sendDirectMessage,
@@ -140,6 +142,17 @@ export async function POST(request: NextRequest) {
       { success: false, error: "Instagram account not connected." },
       { status: 400 }
     );
+  }
+
+  const workspace = await prisma.workspace.findUnique({
+    where: { id: workspaceId },
+    select: { simulationMode: true },
+  });
+  if (sendsBlocked(workspace?.simulationMode === true)) {
+    return NextResponse.json({
+      success: true,
+      data: { simulated: true, message: text },
+    });
   }
 
   try {
