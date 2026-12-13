@@ -51,9 +51,9 @@ const createAutomationSchema = z
     // Instagram's messaging window.
     followUpDelayMinutes: z.number().int().min(0).max(1440).optional().default(0),
     publicReplyEnabled: z.boolean().optional().default(false),
-    publicReplyMessage: z.string().max(1000).optional().nullable(),
+    publicReplyMessage: z.string().max(2200).optional().nullable(),
     publicReplyMessages: z
-      .array(z.string().max(1000))
+      .array(z.string().max(2200))
       .max(10)
       .optional()
       .default([]),
@@ -116,8 +116,8 @@ const updateAutomationSchema = z.object({
   followUpMessage: z.string().max(1000).optional().nullable(),
   followUpDelayMinutes: z.number().int().min(0).max(1440).optional(),
   publicReplyEnabled: z.boolean().optional(),
-  publicReplyMessage: z.string().max(1000).optional().nullable(),
-  publicReplyMessages: z.array(z.string().max(1000)).max(10).optional(),
+  publicReplyMessage: z.string().max(2200).optional().nullable(),
+  publicReplyMessages: z.array(z.string().max(2200)).max(10).optional(),
   isActive: z.boolean().optional(),
   wholeWordMatch: z.boolean().optional(),
   matchMode: z.enum(["EXACT", "WHOLE_WORD", "CONTAINS"]).optional(),
@@ -399,6 +399,12 @@ export async function POST(request: NextRequest) {
   )
     .map((m) => m.trim())
     .filter(Boolean);
+  if (parsed.data.publicReplyEnabled && publicReplyList.length < 1) {
+    return NextResponse.json(
+      { success: false, error: "Mindestens eine öffentliche Antwort" },
+      { status: 400 }
+    );
+  }
 
   const automation = await prisma.automation.create({
     data: {
@@ -571,6 +577,16 @@ export async function PATCH(request: NextRequest) {
   if (automationData.publicReplyEnabled === false) {
     automationData.publicReplyMessages = [];
     automationData.publicReplyMessage = null;
+  }
+  if (
+    automationData.publicReplyEnabled === true &&
+    automationData.publicReplyMessages !== undefined &&
+    automationData.publicReplyMessages.length < 1
+  ) {
+    return NextResponse.json(
+      { success: false, error: "Mindestens eine öffentliche Antwort" },
+      { status: 400 }
+    );
   }
 
   // One transaction, so a save never lands half applied. Updating the campaign

@@ -10,12 +10,16 @@ export interface FieldSuggestion {
 
 export const FIELD_SUGGESTIONS = {
   publicReply: [
-    { label: "In den DMs", text: "Ist in deinen DMs" },
-    { label: "Nachrichten", text: "Schau in deine Nachrichten" },
-    { label: "Geschickt", text: "Geschickt. Check deine DMs" },
+    { label: "DMs", text: "Schau in deine DMs 📩" },
+    { label: "Unterwegs", text: "Ist unterwegs zu dir ✨" },
+    { label: "Nachrichten", text: "Liegt in deinen Nachrichten" },
     { label: "Geschrieben", text: "Ich hab dir geschrieben" },
-    { label: "Link unterwegs", text: "Der Link ist in deinen Nachrichten" },
-    { label: "Unterwegs", text: "Die Antwort ist unterwegs" },
+    { label: "Link", text: "Der Link ist in den DMs" },
+    { label: "Posteingang", text: "Schau kurz in den Posteingang" },
+    { label: "Bei dir", text: "Die Antwort ist bei dir" },
+    { label: "Geschickt", text: "Geschickt, schau in die DMs" },
+    { label: "Finden", text: "Du findest es in den Nachrichten" },
+    { label: "Privat", text: "Ich hab es dir privat geschickt" },
   ],
   openingMessage: [
     {

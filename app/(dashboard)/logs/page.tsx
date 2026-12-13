@@ -18,6 +18,7 @@ interface DmLog {
   commentText: string;
   status: string;
   errorMessage: string | null;
+  publicReplyText: string | null;
   createdAt: string;
   automation: { name: string; keywords: string[] };
   instagramAccount: { username: string };
@@ -185,6 +186,12 @@ export default function LogsPage() {
                     </td>
                     <td className="px-4 py-4 sm:px-6">
                       <StatusBadge status={log.status} />
+                      {log.publicReplyText && (
+                        <span className="mt-1 block max-w-xs text-xs text-[#D4AF37]">
+                          {log.status === "SIMULATED" ? "Öffentlich simuliert: " : "Öffentlich: "}
+                          {log.publicReplyText}
+                        </span>
+                      )}
                       {log.errorMessage && (
                         <span className="mt-1 block max-w-xs whitespace-pre-wrap text-xs text-muted">
                           {log.errorMessage}

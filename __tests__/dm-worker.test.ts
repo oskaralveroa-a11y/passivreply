@@ -27,7 +27,9 @@ const {
     automation: {
       findMany: vi.fn(),
       findFirst: vi.fn(),
+      update: vi.fn(),
     },
+    publicReplyClaim: { create: vi.fn() },
     dmLog: {
       findUnique: vi.fn(),
       findFirst: vi.fn(),
@@ -239,6 +241,8 @@ beforeEach(() => {
   mockPrisma.postbackDelivery.delete.mockReset().mockResolvedValue({});
 
   mockPrisma.automation.findMany.mockResolvedValue([mockAutomation]);
+  mockPrisma.automation.update.mockResolvedValue({});
+  mockPrisma.publicReplyClaim.create.mockResolvedValue({ commentId: "comment_555" });
   mockPrisma.automation.findFirst.mockResolvedValue(null);
   mockPrisma.dmLog.findUnique.mockResolvedValue(null);
   mockPrisma.dmLog.create.mockResolvedValue({});

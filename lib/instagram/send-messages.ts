@@ -273,11 +273,15 @@ export async function sendCommentReply({
   refuseDryRun();
   if (context.provider === "META")
     return meta.sendCommentReply(context, commentId, message);
+  const idempotencyKey = createHash("sha256")
+    .update(`public-reply:${context.accountId}:${commentId}`)
+    .digest("hex");
   const result = await zernioRequest<{ data: { commentId: string } }>({
     apiKey: context.apiKey,
     path: `/inbox/comments/${encodeURIComponent(postId ?? commentId)}`,
     method: "POST",
     body: { accountId: context.accountId, commentId, message },
+    idempotencyKey,
   }).catch((error: unknown) => {
     if (error instanceof ZernioApiError && error.code >= 500) throw new ZernioDeliveryUnconfirmedError();
     throw error;

@@ -67,6 +67,7 @@ import { TRACKED_LINK_ORDER } from "@/lib/tracking/link-order";
 import { hashRecipientId } from "@/lib/tracking/server";
 
 import { ZernioApiError } from "@/lib/zernio/client";
+import { pickPublicReply, reservePublicReply } from "@/lib/campaigns/public-reply";
 import { sendsBlocked } from "@/lib/processing-mode";
 
 // How long to wait before re-checking a follow that came back false: one
@@ -238,6 +239,7 @@ async function logSimulated(input: {
   commentId: string;
   matchedKeyword?: string | null;
   note: string;
+  publicReplyText?: string | null;
 }) {
   await prisma.dmLog.upsert({
     where: {
@@ -257,11 +259,13 @@ async function logSimulated(input: {
       matchedKeyword: input.matchedKeyword ?? null,
       status: "SIMULATED",
       errorMessage: input.note,
+      ...(input.publicReplyText ? { publicReplyText: input.publicReplyText } : {}),
     },
     update: {
       status: "SIMULATED",
       errorMessage: input.note,
       matchedKeyword: input.matchedKeyword ?? null,
+      ...(input.publicReplyText ? { publicReplyText: input.publicReplyText } : {}),
     },
   });
 }
@@ -548,14 +552,17 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           : automation.publicReplyMessage
             ? [automation.publicReplyMessage]
             : [];
-      const reply =
-        automation.publicReplyEnabled && replyPool[0]
-          ? renderMessageWithTracking({
-              message: replyPool[0],
-              commenterName,
-              trackedLinks: automation.trackedLinks,
-            })
-          : null;
+      const chosen = automation.publicReplyEnabled
+        ? pickPublicReply(replyPool, automation.lastPublicReplyText)
+        : null;
+      const reply = chosen
+        ? renderMessageWithTracking({
+            message: chosen,
+            commenterName,
+            trackedLinks: automation.trackedLinks,
+          })
+        : null;
+      if (reply) await reservePublicReply(commentId, automation.id);
       await logSimulated({
         workspaceId: automation.workspaceId,
         automationId: automation.id,
@@ -566,6 +573,7 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
         commentId,
         matchedKeyword: matchResult.matchedKeyword,
         note: reply ? `${dmText}\nÖffentliche Antwort danach: ${reply}` : dmText,
+        publicReplyText: reply,
       });
       continue;
     }
@@ -694,12 +702,14 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
         replyPool.length === 0 ||
         existingLog?.publicReplySentAt ||
         existingLog?.publicReplyDeliveryUnconfirmed ||
-        !(await claimCommentDelivery(automation.id, commentId, "public"))
+        !(await claimCommentDelivery(automation.id, commentId, "public")) ||
+        !(await reservePublicReply(commentId, automation.id))
       ) {
         return;
       }
       try {
-        const chosen = replyPool[Math.floor(Math.random() * replyPool.length)];
+        const chosen = pickPublicReply(replyPool, automation.lastPublicReplyText);
+        if (!chosen) return;
         const publicReply = renderMessageWithTracking({
           message: chosen,
           commenterName,
@@ -715,7 +725,16 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
           where: {
             automationId_commentId: { automationId: automation.id, commentId },
           },
-          data: { publicReplySentAt: new Date(), publicReplyError: null, publicReplyDeliveryUnconfirmed: false },
+          data: {
+            publicReplySentAt: new Date(),
+            publicReplyText: publicReply,
+            publicReplyError: null,
+            publicReplyDeliveryUnconfirmed: false,
+          },
+        });
+        await prisma.automation.update({
+          where: { id: automation.id },
+          data: { lastPublicReplyText: chosen },
         });
       } catch (error) {
         console.error(
