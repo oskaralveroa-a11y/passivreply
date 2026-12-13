@@ -234,6 +234,8 @@ model Automation {
   publicReplyEnabled Boolean @default(false)
   publicReplyMessage String?
   publicReplyMessages String[] @default([])
+  /// Last public reply text, so the next comment does not repeat it.
+  lastPublicReplyText String?
   isActive       Boolean @default(true)
   wholeWordMatch Boolean @default(true)
   /// Null keeps the legacy wholeWordMatch boolean. Set by the PassivReply editor.
@@ -282,6 +284,7 @@ model DmLog {
   publicReplyDeliveryUnconfirmed Boolean @default(false)
   publicReplySentAt DateTime?
   publicReplyError  String?
+  publicReplyText   String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -545,6 +548,13 @@ model AuditLog {
   @@index([workspaceId])
   @@index([createdAt])
   @@index([actorUserId])
+}
+
+/// One public Instagram reply per comment, shared by every campaign.
+model PublicReplyClaim {
+  commentId    String   @id
+  automationId String
+  createdAt    DateTime @default(now())
 }
 
 model DataDeletionRequest {

@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db/client", () => ({
   prisma: {
-    automation: { findMany: vi.fn() },
+    automation: { findMany: vi.fn(), update: vi.fn() },
     dmLog: { create: vi.fn(), update: vi.fn(), count: vi.fn() },
+    publicReplyClaim: { create: vi.fn() },
   },
 }));
 vi.mock("@/lib/instagram/provider", () => ({
@@ -59,6 +60,8 @@ describe("inline Zernio processing", () => {
     vi.mocked(prisma.dmLog.count).mockResolvedValue(0);
     vi.mocked(prisma.dmLog.create).mockResolvedValue({ id: "log" } as never);
     vi.mocked(prisma.dmLog.update).mockResolvedValue({} as never);
+    vi.mocked(prisma.publicReplyClaim.create).mockResolvedValue({} as never);
+    vi.mocked(prisma.automation.update).mockResolvedValue({} as never);
     vi.mocked(prisma.automation.findMany).mockResolvedValue([automation] as never);
   });
 
@@ -88,6 +91,7 @@ describe("inline Zernio processing", () => {
       data: {
         status: "SIMULATED",
         errorMessage: "Hier ist der Link\nÖffentliche Antwort danach: Schau in deine DMs",
+        publicReplyText: "Schau in deine DMs",
       },
     });
   });
@@ -139,6 +143,54 @@ describe("inline Zernio processing", () => {
     });
     expect(sendPrivateReply).not.toHaveBeenCalled();
     expect(sendCommentReply).not.toHaveBeenCalled();
+  });
+
+  it("does not post a public reply when the commenter opted out", async () => {
+    process.env.INSTAGRAM_PROVIDER = "zernio";
+    process.env.ZERNIO_DRY_RUN = "false";
+    vi.mocked(prisma.automation.findMany).mockResolvedValue([
+      { ...automation, workspace: { simulationMode: false } },
+    ] as never);
+    await deliverCommentInline({
+      instagramId: "ig",
+      commentId: "c-opt",
+      commentText: "START STOP",
+      commenterId: "person",
+      mediaId: "post",
+    });
+    expect(sendPrivateReply).not.toHaveBeenCalled();
+    expect(sendCommentReply).not.toHaveBeenCalled();
+    expect(prisma.dmLog.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "SKIPPED_OPTOUT" }) })
+    );
+  });
+
+  it("keeps the DM sent when the public reply fails", async () => {
+    process.env.INSTAGRAM_PROVIDER = "zernio";
+    process.env.ZERNIO_DRY_RUN = "false";
+    vi.mocked(prisma.automation.findMany).mockResolvedValue([
+      { ...automation, workspace: { simulationMode: false } },
+    ] as never);
+    vi.mocked(sendCommentReply).mockRejectedValueOnce(new Error("reply failed"));
+    await deliverCommentInline({
+      instagramId: "ig",
+      commentId: "c-fail",
+      commentText: "START",
+      commenterId: "person",
+      mediaId: "post",
+    });
+    expect(sendPrivateReply).toHaveBeenCalled();
+    expect(prisma.dmLog.update).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "SENT" }) })
+    );
+    expect(prisma.dmLog.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ publicReplyError: "reply failed" }),
+      })
+    );
+    expect(prisma.dmLog.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ status: "FAILED" }) })
+    );
   });
 
   it("sends the private reply and then the public reply when simulation is off", async () => {

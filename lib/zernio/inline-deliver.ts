@@ -7,6 +7,7 @@ import {
   sendPrivateReply,
 } from "@/lib/instagram/provider";
 import { isLinkedZernioAccount } from "@/lib/instagram-accounts";
+import { pickPublicReply, reservePublicReply } from "@/lib/campaigns/public-reply";
 import { hourlyDmCap, sendsBlocked } from "@/lib/processing-mode";
 import { loadSendBlock, resolveMatchMode } from "@/lib/send-policy";
 import { matchKeywords } from "@/lib/utils/keyword-matcher";
@@ -29,6 +30,7 @@ type AutomationRow = {
   publicReplyEnabled: boolean;
   publicReplyMessage: string | null;
   publicReplyMessages: string[];
+  lastPublicReplyText?: string | null;
   isActive: boolean;
   testMode: boolean;
   cooldownMinutes: number;
@@ -72,14 +74,23 @@ export function matchCommentAutomation(
   return matchKeywords(input.text, automation.keywords, mode !== "contains", mode);
 }
 
-export function publicReplyText(automation: {
-  publicReplyEnabled: boolean;
-  publicReplyMessages: string[];
-  publicReplyMessage: string | null;
-}): string | null {
+export function publicReplyText(
+  automation: {
+    publicReplyEnabled: boolean;
+    publicReplyMessages: string[];
+    publicReplyMessage: string | null;
+    lastPublicReplyText?: string | null;
+  },
+  random: () => number = Math.random
+): string | null {
   if (!automation.publicReplyEnabled) return null;
-  const text = automation.publicReplyMessages.find((line) => line.trim()) ?? automation.publicReplyMessage;
-  return text?.trim() ? text.trim() : null;
+  const pool =
+    automation.publicReplyMessages.length > 0
+      ? automation.publicReplyMessages
+      : automation.publicReplyMessage
+        ? [automation.publicReplyMessage]
+        : [];
+  return pickPublicReply(pool, automation.lastPublicReplyText, random);
 }
 
 function isUnique(error: unknown): boolean {
@@ -129,7 +140,11 @@ async function recordSimulation(logId: string, dmText: string, publicReply: stri
   const note = publicReply ? `${dmText}\nÖffentliche Antwort danach: ${publicReply}` : dmText;
   await prisma.dmLog.update({
     where: { id: logId },
-    data: { status: "SIMULATED", errorMessage: note },
+    data: {
+      status: "SIMULATED",
+      errorMessage: note,
+      ...(publicReply ? { publicReplyText: publicReply } : {}),
+    },
   });
 }
 
@@ -280,7 +295,20 @@ async function deliverOne(input: {
     return;
   }
   if (sendsBlocked(automation.workspace.simulationMode)) {
+    if (reply && input.kind === "comment") {
+      const reserved = await reservePublicReply(input.commentId, automation.id);
+      if (!reserved) {
+        await recordSimulation(claimed.id, dmText, null);
+        return;
+      }
+    }
     await recordSimulation(claimed.id, dmText, reply);
+    if (reply) {
+      await prisma.automation.update({
+        where: { id: automation.id },
+        data: { lastPublicReplyText: reply },
+      });
+    }
     return;
   }
 
@@ -306,24 +334,42 @@ async function deliverOne(input: {
       where: { id: claimed.id },
       data: { status: "SENT", dmSentAt: new Date(), errorMessage: null },
     });
-    if (reply && input.kind === "comment") {
-      await sendCommentReply({
-        context,
-        commentId: input.commentId,
-        message: reply,
-        postId: input.mediaId,
-      });
-      await prisma.dmLog.update({
-        where: { id: claimed.id },
-        data: { publicReplySentAt: new Date() },
-      });
-    }
   } catch (error) {
     await prisma.dmLog.update({
       where: { id: claimed.id },
       data: {
         status: "FAILED",
         errorMessage: error instanceof Error ? error.message : "Send failed",
+      },
+    });
+    return;
+  }
+
+  if (!reply || input.kind !== "comment") return;
+  try {
+    const reserved = await reservePublicReply(input.commentId, automation.id);
+    if (!reserved) return;
+    const context = await createInstagramContext(automation.instagramAccount, `${claimed.id}:public`);
+    await sendCommentReply({
+      context,
+      commentId: input.commentId,
+      message: reply,
+      postId: input.mediaId,
+    });
+    await prisma.dmLog.update({
+      where: { id: claimed.id },
+      data: { publicReplySentAt: new Date(), publicReplyText: reply, publicReplyError: null },
+    });
+    await prisma.automation.update({
+      where: { id: automation.id },
+      data: { lastPublicReplyText: reply },
+    });
+  } catch (error) {
+    await prisma.dmLog.update({
+      where: { id: claimed.id },
+      data: {
+        publicReplyError: error instanceof Error ? error.message : "Public reply failed",
+        publicReplyText: reply,
       },
     });
   }

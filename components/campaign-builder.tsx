@@ -833,11 +833,23 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
           </div>
           <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2.5">
             <span className="text-sm text-foreground">
-              {t("reply to their comments under the post")}
+              Öffentliche Antwort unter dem Kommentar
             </span>
             <Toggle
               on={publicReplyEnabled}
-              onToggle={() => setPublicReplyEnabled(!publicReplyEnabled)}
+              onToggle={() => {
+                setPublicReplyEnabled((current) => {
+                  const next = !current;
+                  if (next) {
+                    setPublicReplyMessages((messages) =>
+                      messages.some((line) => line.trim())
+                        ? messages
+                        : [...FIELD_SUGGESTIONS.publicReply.map((item) => item.text)]
+                    );
+                  }
+                  return next;
+                });
+              }}
             />
           </div>
           {publicReplyEnabled && (
@@ -859,7 +871,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
                       )
                     }
                     placeholder="Ist in deinen DMs"
-                    maxLength={1000}
+                    maxLength={2200}
                     className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-zinc-500 focus:border-accent/40 focus:outline-none"
                   />
                   {publicReplyMessages.length > 1 && (
