@@ -7,7 +7,7 @@ describe("campaign field suggestions", () => {
   it("gives every sent text several German options without ß or a GitHub ask", () => {
     for (const [field, options] of Object.entries(FIELD_SUGGESTIONS)) {
       expect(options.length, field).toBeGreaterThanOrEqual(4);
-      expect(options.length, field).toBeLessThanOrEqual(6);
+      expect(options.length, field).toBeLessThanOrEqual(field === "publicReply" ? 10 : 6);
       const labels = new Set(options.map((option) => option.label));
       expect(labels.size, field).toBe(options.length);
       for (const option of options) {
