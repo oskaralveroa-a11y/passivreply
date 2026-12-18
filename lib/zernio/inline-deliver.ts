@@ -1,18 +1,31 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { prisma } from "@/lib/db/client";
+import { isConfirmedSendRejection, isDeliveryUnconfirmed } from "@/lib/instagram/delivery-errors";
 import {
   createInstagramContext,
+  getUserFollowStatus,
   sendCommentReply,
   sendDirectMessage,
+  sendDirectMessageWithButton,
   sendPrivateReply,
+  sendPrivateReplyWithButton,
 } from "@/lib/instagram/provider";
+import { resolveRecipientName } from "@/lib/instagram/recipient-name";
 import { isLinkedZernioAccount } from "@/lib/instagram-accounts";
 import { pickPublicReply, reservePublicReply } from "@/lib/campaigns/public-reply";
 import { hourlyDmCap, sendsBlocked } from "@/lib/processing-mode";
-import { loadSendBlock, resolveMatchMode } from "@/lib/send-policy";
+import { loadSendBlock, resolveMatchMode, type SendBlockReason } from "@/lib/send-policy";
 import { matchKeywords } from "@/lib/utils/keyword-matcher";
 import { renderMessageWithTracking } from "@/lib/tracking/message";
 import { TRACKED_LINK_ORDER } from "@/lib/tracking/link-order";
+import {
+  followGatePreviewNote,
+  followPromptCopy,
+  parseFollowCheckPayload,
+  revealCommentId,
+  zernioFollowPromptRequired,
+  type FollowCopy,
+} from "@/lib/zernio/follow-gate";
 
 type AutomationRow = {
   id: string;
@@ -34,6 +47,9 @@ type AutomationRow = {
   isActive: boolean;
   testMode: boolean;
   cooldownMinutes: number;
+  requireFollow?: boolean;
+  followPromptMessage?: string | null;
+  followPromptButtonLabel?: string | null;
   workspace: { simulationMode: boolean };
   trackedLinks?: { slug: string; destinationUrl: string }[];
   instagramAccount: {
@@ -53,6 +69,9 @@ export type PlannedReply = {
   matchedKeyword: string | null;
   dmText: string;
   publicReply: string | null;
+  requireFollow: boolean;
+  followPrompt: string | null;
+  followPromptButton: string | null;
 };
 
 export function matchCommentAutomation(
@@ -136,8 +155,22 @@ async function claimLog(input: {
   }
 }
 
-async function recordSimulation(logId: string, dmText: string, publicReply: string | null) {
-  const note = publicReply ? `${dmText}\nÖffentliche Antwort danach: ${publicReply}` : dmText;
+async function recordSimulation(
+  logId: string,
+  dmText: string,
+  publicReply: string | null,
+  follow: FollowCopy | null = null
+) {
+  const note = follow
+    ? followGatePreviewNote({
+        prompt: follow.text,
+        button: follow.button,
+        dmText,
+        publicReply,
+      })
+    : publicReply
+      ? `${dmText}\nÖffentliche Antwort danach: ${publicReply}`
+      : dmText;
   await prisma.dmLog.update({
     where: { id: logId },
     data: {
@@ -294,15 +327,18 @@ async function deliverOne(input: {
     });
     return;
   }
+  const followCopy = automation.requireFollow
+    ? followPromptCopy(automation, input.commenterName)
+    : null;
   if (sendsBlocked(automation.workspace.simulationMode)) {
     if (reply && input.kind === "comment") {
       const reserved = await reservePublicReply(input.commentId, automation.id);
       if (!reserved) {
-        await recordSimulation(claimed.id, dmText, null);
+        await recordSimulation(claimed.id, dmText, null, followCopy);
         return;
       }
     }
-    await recordSimulation(claimed.id, dmText, reply);
+    await recordSimulation(claimed.id, dmText, reply, followCopy);
     if (reply) {
       await prisma.automation.update({
         where: { id: automation.id },
@@ -314,7 +350,37 @@ async function deliverOne(input: {
 
   try {
     const context = await createInstagramContext(automation.instagramAccount, claimed.id);
-    if (input.kind === "comment") {
+    // Safety gates above already returned. Ask Zernio only when a real send is allowed.
+    const sendPrompt =
+      followCopy !== null &&
+      zernioFollowPromptRequired(
+        await getUserFollowStatus({
+          context,
+          recipientId: input.commenterId,
+        })
+      );
+    if (sendPrompt && followCopy) {
+      if (input.kind === "comment") {
+        await sendPrivateReplyWithButton({
+          context,
+          instagramAccountId: automation.instagramAccount.instagramId,
+          commentId: input.commentId,
+          text: followCopy.text,
+          buttonTitle: followCopy.button,
+          payload: `followcheck:${automation.id}`,
+          postId: input.mediaId,
+        });
+      } else {
+        await sendDirectMessageWithButton({
+          context,
+          instagramAccountId: automation.instagramAccount.instagramId,
+          userId: input.commenterId,
+          text: followCopy.text,
+          buttonTitle: followCopy.button,
+          payload: `followcheck:${automation.id}`,
+        });
+      }
+    } else if (input.kind === "comment") {
       await sendPrivateReply({
         context,
         instagramAccountId: automation.instagramAccount.instagramId,
@@ -406,6 +472,7 @@ export async function simulateComment(input: {
           trackedLinks: automation.trackedLinks,
         })
       : null;
+    const follow = automation.requireFollow ? followPromptCopy(automation, input.username) : null;
     await prisma.dmLog.create({
       data: {
         workspaceId: automation.workspaceId,
@@ -417,7 +484,16 @@ export async function simulateComment(input: {
         commentId: `sim:${randomUUID()}`,
         matchedKeyword: scoped.matchedKeyword,
         status: "SIMULATED",
-        errorMessage: reply ? `${dmText}\nÖffentliche Antwort danach: ${reply}` : dmText,
+        errorMessage: follow
+          ? followGatePreviewNote({
+              prompt: follow.text,
+              button: follow.button,
+              dmText,
+              publicReply: reply,
+            })
+          : reply
+            ? `${dmText}\nÖffentliche Antwort danach: ${reply}`
+            : dmText,
       },
     });
     return {
@@ -426,7 +502,321 @@ export async function simulateComment(input: {
       matchedKeyword: scoped.matchedKeyword,
       dmText,
       publicReply: reply,
+      requireFollow: Boolean(automation.requireFollow),
+      followPrompt: follow?.text ?? null,
+      followPromptButton: follow?.button ?? null,
     };
   }
   return null;
+}
+
+const GIFT_CLAIM_STALE_MS = 60_000;
+
+function giftAlreadyDelivered(
+  log: { status: string; dmDeliveryUnconfirmed: boolean } | null
+): boolean {
+  return log?.status === "SENT" || log?.dmDeliveryUnconfirmed === true;
+}
+
+function tapOperationId(parts: unknown[]): string {
+  return createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+}
+
+async function claimPostback(id: string): Promise<boolean> {
+  try {
+    await prisma.postbackDelivery.create({ data: { id } });
+    return true;
+  } catch (error) {
+    if (isUnique(error)) return false;
+    throw error;
+  }
+}
+
+async function recordTapOutcome(input: {
+  automation: AutomationRow;
+  userId: string;
+  commenterName?: string | null;
+  status: Exclude<SendBlockReason, "SKIPPED_PAUSED"> | "SIMULATED" | "FAILED" | "SKIPPED_RATE_LIMIT";
+  errorMessage: string | null;
+}) {
+  const commentId = revealCommentId(input.userId);
+  const existing = await prisma.dmLog.findUnique({
+    where: { automationId_commentId: { automationId: input.automation.id, commentId } },
+  });
+  if (giftAlreadyDelivered(existing)) return;
+  const data = { status: input.status, errorMessage: input.errorMessage };
+  if (existing) {
+    await prisma.dmLog.update({ where: { id: existing.id }, data });
+    return;
+  }
+  try {
+    await prisma.dmLog.create({
+      data: {
+        workspaceId: input.automation.workspaceId,
+        automationId: input.automation.id,
+        instagramAccountId: input.automation.instagramAccountId,
+        commenterId: input.userId,
+        commenterName: input.commenterName ?? null,
+        commentText: "(button tap)",
+        commentId,
+        ...data,
+      },
+    });
+  } catch (error) {
+    if (!isUnique(error)) throw error;
+  }
+}
+
+async function claimGiftSend(input: {
+  automation: AutomationRow;
+  userId: string;
+  commenterName: string | null;
+}): Promise<boolean> {
+  const commentId = revealCommentId(input.userId);
+  const row = {
+    workspaceId: input.automation.workspaceId,
+    automationId: input.automation.id,
+    instagramAccountId: input.automation.instagramAccountId,
+    commenterId: input.userId,
+    commenterName: input.commenterName,
+    commentText: "(button tap)",
+    commentId,
+  };
+  try {
+    await prisma.dmLog.create({ data: { ...row, status: "PENDING" } });
+    return true;
+  } catch (error) {
+    if (!isUnique(error)) throw error;
+  }
+  const existing = await prisma.dmLog.findUnique({
+    where: { automationId_commentId: { automationId: input.automation.id, commentId } },
+  });
+  if (!existing || giftAlreadyDelivered(existing)) return false;
+  if (existing.status === "PENDING") {
+    const age = Date.now() - new Date(existing.updatedAt).getTime();
+    if (!Number.isFinite(age) || age < GIFT_CLAIM_STALE_MS) return false;
+  }
+  const taken = await prisma.dmLog.updateMany({
+    where: {
+      id: existing.id,
+      status: existing.status,
+      dmDeliveryUnconfirmed: false,
+    },
+    data: { status: "PENDING", errorMessage: null, commenterName: input.commenterName },
+  });
+  return taken.count === 1;
+}
+
+async function resendFollowPrompt(input: {
+  automation: AutomationRow;
+  context: Awaited<ReturnType<typeof createInstagramContext>>;
+  userId: string;
+  commenterName: string | null;
+  mid?: string;
+}) {
+  const operationId = input.mid
+    ? tapOperationId([
+        "follow-prompt",
+        input.automation.instagramAccountId,
+        input.automation.id,
+        input.userId,
+        input.mid,
+      ])
+    : null;
+  if (operationId && !(await claimPostback(operationId))) return;
+  const copy = followPromptCopy(input.automation, input.commenterName);
+  try {
+    await sendDirectMessageWithButton({
+      context: input.context,
+      instagramAccountId: input.automation.instagramAccount.instagramId,
+      userId: input.userId,
+      text: copy.text,
+      buttonTitle: copy.button,
+      payload: `followcheck:${input.automation.id}`,
+    });
+  } catch (error) {
+    if (operationId && isConfirmedSendRejection(error)) {
+      await prisma.postbackDelivery.delete({ where: { id: operationId } }).catch(() => {});
+    }
+    if (isDeliveryUnconfirmed(error)) return;
+    throw error;
+  }
+}
+
+async function deliverGiftOnce(input: {
+  automation: AutomationRow;
+  context: Awaited<ReturnType<typeof createInstagramContext>>;
+  userId: string;
+  commenterName: string | null;
+}) {
+  const dmText = renderMessageWithTracking({
+    message: input.automation.dmMessage.trim(),
+    commenterName: input.commenterName,
+    trackedLinks: input.automation.trackedLinks,
+  });
+  if (!dmText) {
+    await recordTapOutcome({
+      automation: input.automation,
+      userId: input.userId,
+      commenterName: input.commenterName,
+      status: "FAILED",
+      errorMessage: "Empty DM",
+    });
+    return;
+  }
+  const claimed = await claimGiftSend({
+    automation: input.automation,
+    userId: input.userId,
+    commenterName: input.commenterName,
+  });
+  if (!claimed) return;
+  const commentId = revealCommentId(input.userId);
+  try {
+    await sendDirectMessage({
+      context: input.context,
+      instagramAccountId: input.automation.instagramAccount.instagramId,
+      userId: input.userId,
+      message: dmText,
+    });
+    await prisma.dmLog.update({
+      where: {
+        automationId_commentId: { automationId: input.automation.id, commentId },
+      },
+      data: {
+        status: "SENT",
+        dmSentAt: new Date(),
+        errorMessage: null,
+        dmDeliveryUnconfirmed: false,
+        commenterName: input.commenterName,
+      },
+    });
+  } catch (error) {
+    const unconfirmed = isDeliveryUnconfirmed(error);
+    await prisma.dmLog.update({
+      where: {
+        automationId_commentId: { automationId: input.automation.id, commentId },
+      },
+      data: {
+        status: "FAILED",
+        errorMessage: error instanceof Error ? error.message : "Send failed",
+        dmDeliveryUnconfirmed: unconfirmed,
+      },
+    });
+    if (!unconfirmed) throw error;
+  }
+}
+
+/**
+ * A `followcheck:` button tap while no queue worker is running.
+ * The gift DM is claimed on `reveal:<userId>` so a second tap cannot send it again.
+ */
+export async function deliverFollowCheckInline(input: {
+  instagramId: string;
+  userId: string;
+  payload: string;
+  mid?: string;
+}): Promise<void> {
+  const automationId = parseFollowCheckPayload(input.payload);
+  if (!automationId) return;
+  const automation = (await prisma.automation.findFirst({
+    where: {
+      id: automationId,
+      isActive: true,
+      instagramAccount: { instagramId: input.instagramId },
+    },
+    include: {
+      workspace: { select: { simulationMode: true } },
+      instagramAccount: true,
+      trackedLinks: {
+        select: { slug: true, destinationUrl: true },
+        orderBy: TRACKED_LINK_ORDER,
+      },
+    },
+  })) as AutomationRow | null;
+  if (!automation || !isLinkedZernioAccount(automation.instagramAccount)) return;
+
+  const existingGift = await prisma.dmLog.findUnique({
+    where: {
+      automationId_commentId: {
+        automationId: automation.id,
+        commentId: revealCommentId(input.userId),
+      },
+    },
+  });
+  if (giftAlreadyDelivered(existingGift)) return;
+
+  const block = await loadSendBlock(prisma as never, {
+    workspaceId: automation.workspaceId,
+    commenterId: input.userId,
+    commentText: "(button tap)",
+    isActive: automation.isActive,
+    testMode: automation.testMode,
+    cooldownMinutes: 0,
+    commentedAt: null,
+  });
+  if (block && block !== "SKIPPED_PAUSED") {
+    await recordTapOutcome({
+      automation,
+      userId: input.userId,
+      status: block,
+      errorMessage: block,
+    });
+    return;
+  }
+  const preview = followPromptCopy(automation, null);
+  const dmText = renderMessageWithTracking({
+    message: automation.dmMessage.trim(),
+    commenterName: null,
+    trackedLinks: automation.trackedLinks,
+  });
+  if (sendsBlocked(automation.workspace.simulationMode)) {
+    await recordTapOutcome({
+      automation,
+      userId: input.userId,
+      status: "SIMULATED",
+      errorMessage: followGatePreviewNote({
+        prompt: preview.text,
+        button: preview.button,
+        dmText,
+        publicReply: null,
+      }),
+    });
+    return;
+  }
+  if (await hourlyLimitReached(automation.instagramAccountId)) {
+    await recordTapOutcome({
+      automation,
+      userId: input.userId,
+      status: "SKIPPED_RATE_LIMIT",
+      errorMessage: "Hourly cap",
+    });
+    return;
+  }
+
+  const context = await createInstagramContext(
+    automation.instagramAccount,
+    input.mid ?? input.payload
+  );
+  const commenterName = await resolveRecipientName({
+    context,
+    workspaceId: automation.workspaceId,
+    recipientId: input.userId,
+  });
+  if (automation.requireFollow) {
+    const follows = await getUserFollowStatus({
+      context,
+      recipientId: input.userId,
+    });
+    if (zernioFollowPromptRequired(follows)) {
+      await resendFollowPrompt({
+        automation,
+        context,
+        userId: input.userId,
+        commenterName,
+        mid: input.mid,
+      });
+      return;
+    }
+  }
+  await deliverGiftOnce({ automation, context, userId: input.userId, commenterName });
 }

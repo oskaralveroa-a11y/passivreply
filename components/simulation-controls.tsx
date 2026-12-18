@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useSimulationState } from "@/components/simulation-state";
+import { describePlannedReply } from "@/lib/zernio/follow-gate";
 
 export default function SimulationControls() {
   const { enabled: on, lockedByEnv, canManage, busy, error: switchError, requestChange } = useSimulationState();
@@ -26,8 +27,14 @@ export default function SimulationControls() {
     else if (payload.data.matched === false) setResult("Keine Kampagne passt auf diesen Kommentar.");
     else {
       setResult(
-        `Kampagne «${payload.data.automationName}». Direktnachricht: ${payload.data.dmText}` +
-          (payload.data.publicReply ? ` Öffentliche Antwort: ${payload.data.publicReply}` : "")
+        describePlannedReply({
+          automationName: payload.data.automationName,
+          dmText: payload.data.dmText,
+          publicReply: payload.data.publicReply ?? null,
+          requireFollow: payload.data.requireFollow,
+          followPrompt: payload.data.followPrompt,
+          followPromptButton: payload.data.followPromptButton,
+        })
       );
     }
     setTesting(false);

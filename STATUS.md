@@ -120,6 +120,15 @@ Der Google-Redirect ist geprüft. Der Klick im Consent-Screen ist noch offen, de
 
 09.12.2026: Kampagnen-Editor hat pro Textfeld deutsche Vorschläge. Die Vorschau zeigt keine englischen Standardtexte mehr. Versand und Simulationsmodus sind unverändert.
 
+### Follow-Gate inline — VERIFIZIERT für die automatisierten Tests
+
+- Commit: dieser Branch `cursor/inline-follow-gate-fc93`. Keine Migration. `DmLog.commentId` `reveal:<userId>` und `PostbackDelivery` reichen.
+- Tests: `npm test` mit lokalem Postgres und Redis, 530 bestanden, 19 übersprungen. Die 19 sind die Redis-Lua-Suite, die `TEST_REDIS_URL` verlangt. Dieselbe Suite bleibt in CI ohne diese Variable aus. Typecheck, Lint und `npm run build` sind grün. Abgedeckt: Follow schon da oder unklar schickt `dmMessage`, kein Follow schickt die Aufforderung mit `followcheck:`, ein Tap danach schickt die Nachricht einmal, ein zweiter Tap nicht noch einmal, ohne Follow geht die Aufforderung erneut, Testmodus, Simulation, `ZERNIO_DRY_RUN`, Opt-out und Not-Aus blockieren Prompt und Tap, `requireFollow: false` und die öffentliche Antwort bleiben.
+- Fehler: keine in diesem Lauf.
+- Kosten: 0. Keine echte DM.
+- Blocker: ein Live-Kommentar mit Follow-Gate ist nicht gesendet. `ZERNIO_DRY_RUN` und der Simulationsmodus bleiben, bis Oskar einen Test freigibt.
+- Nächste Aktion: nichts nach Production deployen. Nach der Freigabe einen Kommentar mit `requireFollow` prüfen: ohne Follow die Aufforderung, nach dem Tap genau eine Nachricht.
+
 ## Wiederaufnahme
 
-Zernio-Modus ist auf Preview und Development aktiv. @passivstrategie ist in Zernio verbunden (Konto `6b18319e8da0c3ea31e09551`). Webhook noch eintragen: `https://passivreply-git-cursor-passivre-66b298-oskars-projects-9732db4b.vercel.app/api/zernio/webhook` für `comment.received`, `message.received`, `message.read`. Hobby-Cron des Pollers: täglich 08:15 UTC. Die Pipeline läuft ohne Worker inline. Die freigegebene Test-DM von 18:25 ist durch. `ZERNIO_DRY_RUN=true` und der Workspace-Simulationsmodus sind wieder an. Echte DMs erst nach neuer Freigabe. Nichts nach Production deployen und nichts mergen ohne Freigabe.
+Zernio-Modus ist auf Preview und Development aktiv. Das Follow-Gate läuft im Inline-Modus mit, siehe den Abschnitt darüber. @passivstrategie ist in Zernio verbunden (Konto `6b18319e8da0c3ea31e09551`). Webhook noch eintragen: `https://passivreply-git-cursor-passivre-66b298-oskars-projects-9732db4b.vercel.app/api/zernio/webhook` für `comment.received`, `message.received`, `message.read`. Hobby-Cron des Pollers: täglich 08:15 UTC. Die Pipeline läuft ohne Worker inline. Die freigegebene Test-DM von 18:25 ist durch. `ZERNIO_DRY_RUN=true` und der Workspace-Simulationsmodus sind wieder an. Echte DMs erst nach neuer Freigabe. Nichts nach Production deployen und nichts mergen ohne Freigabe.
