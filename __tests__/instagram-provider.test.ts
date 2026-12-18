@@ -161,6 +161,16 @@ describe("Instagram provider boundary", () => {
     expect(
       await getUserFollowStatus({ context, recipientId: "person" })
     ).toBeNull();
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://zernio.com/api/v1/accounts/selected/follow-status/person?refresh=true"
+    );
+  });
+  it("reads a refreshed Zernio follow flag as true or false", async () => {
+    respond({ isFollower: false });
+    expect(await getUserFollowStatus({ context, recipientId: "person" })).toBe(false);
+    respond({ isFollower: true });
+    expect(await getUserFollowStatus({ context, recipientId: "person" })).toBe(true);
+    expect(fetchMock.mock.calls[1][0]).toContain("refresh=true");
   });
   const instagramLogin = {
     provider: "META",

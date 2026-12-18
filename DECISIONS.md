@@ -40,6 +40,16 @@ Es läuft kein BullMQ-Worker. Bei Zernio verarbeitet die Web-App Kommentare selb
 
 `ZERNIO_DRY_RUN` ist die harte Sperre. Ungesetzt gilt sie, solange der Provider Zernio ist. Nur `false` hebt sie auf. Zusätzlich hat jeder Workspace `simulationMode`, Standard an, auch für bestehende Zeilen. Inhaber und Admins schalten ihn in den Einstellungen unter «Simulationsmodus» aus, mit Bestätigung. Solange Sperre oder Schalter an sind, entsteht ein Protokolleintrag `SIMULATED` mit dem Nachrichtentext und kein Aufruf an Zernio. «Simulation testen» prüft einen erfundenen Kommentar ohne Webhook.
 
+## Follow-Gate im Inline-Modus
+
+`requireFollow` gilt auch ohne BullMQ. Auf Vercel Hobby ist `INSTAGRAM_PROVIDER=zernio` und `PROCESSING_MODE` ungesetzt, also `inline`. `deliverCommentInline` und ein `followcheck:`-Tap in `processInstagramWebhook` prüfen den Follow selbst.
+
+Zernio: `getUserFollowStatus` ruft `GET /accounts/{accountId}/follow-status/{recipientId}?refresh=true` und liest `isFollower`. Nur `false` schickt die Aufforderung mit Postback-Button (`followcheck:<kampagnenId>`, Beschriftung sonst `Ich folge`). `true` und `null` (nicht prüfbar oder Fehler) schicken `dmMessage`. Das ist die Regel des Workers für Zernio-Kommentare und für den Tap. Ein leeres `followPromptMessage` nutzt den ersten Schweizer Vorschlag aus dem Editor, mit `{name}`.
+
+Der Worker wartet danach 20 s und 40 s, weil Instagram einen frischen Follow noch als `false` melden kann. Eine Hobby-Funktion blockiert so nicht. Der Tap prüft einmal. Bleibt es `false`, geht die Aufforderung erneut raus. Der nächste Tap prüft neu. Die Geschenknachricht steht auf `DmLog` mit `commentId` `reveal:<userId>` und geht nur einmal raus. Derselbe Tap ist über `PostbackDelivery` gesperrt. Keine Schema-Änderung.
+
+Testmodus, Simulationsmodus, `ZERNIO_DRY_RUN`, Not-Aus und Opt-out laufen vor jedem Zernio-Aufruf, auch beim Tap. Eine `reveal:`-Schaltfläche aus einer Opening-DM bleibt auf der Queue. Inline sendet keine Opening-DM.
+
 ## Öffentliche Antwort erst nach erfolgreicher DM
 
 Kapitel 12 verlangt die optionale öffentliche Antwort nur nach tatsächlich erfolgreicher Zustellung. Der Upstream hat sie vor der DM und auch bei fehlgeschlagener DM gesendet. Das ist geändert: `deliverPublicReply` läuft nach dem Status `SENT` oder bei einem späteren Durchlauf, der bereits `SENT` sieht. Fehlschlag und unbestätigter Versand lösen keine öffentliche Antwort aus. Belegt durch die Tests in `__tests__/dm-worker.test.ts`.

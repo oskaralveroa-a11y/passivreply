@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { prisma } from '@/lib/db/client';
 import { commentJobId, getDMQueue, MESSAGE_JOB_NAME, POSTBACK_JOB_NAME } from '@/lib/queue/client';
 import { processingMode } from '@/lib/processing-mode';
-import { deliverCommentInline, deliverMessageInline } from '@/lib/zernio/inline-deliver';
+import { deliverCommentInline, deliverFollowCheckInline, deliverMessageInline } from '@/lib/zernio/inline-deliver';
 import { parseCommentEvents, parseMessageEvents, parsePostbackEvents, parseReadEvents } from '@/lib/meta/webhook';
 import { Prisma, type InstagramProvider } from '@/app/generated/prisma/client';
 
@@ -123,7 +123,20 @@ export async function processInstagramWebhook({ payload: incoming, provider, wor
     );
 
     for (const event of postbackEvents) {
-      if (!queue) continue;
+      // Inline has no BullMQ worker. A follow-gate tap still has to be
+      // answered here; opening-DM `reveal:` taps stay on the queue path,
+      // because inline delivery does not send opening DMs.
+      if (!queue) {
+        if (event.payload.startsWith("followcheck:")) {
+          await deliverFollowCheckInline({
+            instagramId: event.instagramAccountId,
+            userId: event.userId,
+            payload: event.payload,
+            mid: event.mid,
+          });
+        }
+        continue;
+      }
       await queue.add(
         POSTBACK_JOB_NAME,
         {
