@@ -505,6 +505,13 @@ async function processComment(job: Job<ProcessCommentJob>): Promise<void> {
       continue;
     }
 
+    const { rememberContact } = await import("@/lib/contacts/sync");
+    await rememberContact({
+      workspaceId: automation.workspaceId,
+      instagramUserId: commenterId,
+      displayName: commenterName,
+    });
+
     const block = await loadSendBlock(prisma as never, {
       workspaceId: automation.workspaceId,
       commenterId,

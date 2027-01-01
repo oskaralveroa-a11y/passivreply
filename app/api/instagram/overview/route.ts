@@ -137,7 +137,14 @@ export async function GET(request: NextRequest) {
       ? MAX_POSTS
       : Math.min(requestedCount as number, MAX_POSTS);
 
-    const media = await getAllUserMedia({ context: accessToken, max: target });
+    const [media, accounts] = await Promise.all([
+      getAllUserMedia({ context: accessToken, max: target }),
+      prisma.instagramAccount.findMany({
+        where: linkedAccountWhere(workspaceId),
+        orderBy: { connectedAt: "desc" },
+        select: { id: true, username: true },
+      }),
+    ]);
     const truncated =
       media.length >= MAX_POSTS ||
       (account.provider === "ZERNIO" && media.length >= 25);
@@ -149,7 +156,7 @@ export async function GET(request: NextRequest) {
     let insightsAvailable = false;
     let permissionDenied = false;
 
-    const insights = await mapWithConcurrency(
+    const insightsPromise = mapWithConcurrency(
       media,
       INSIGHTS_CONCURRENCY,
       async (m) => {
@@ -170,6 +177,27 @@ export async function GET(request: NextRequest) {
         }
       }
     );
+    const followersPromise = (async () => {
+      try {
+        const followers = await ensureFollowerHistory(
+          { id: account.id, instagramId: account.instagramId },
+          accessToken
+        );
+        const followerHistory = await getFollowerHistory(account.id);
+        return { followers, followerHistory };
+      } catch (err) {
+        console.warn(
+          "[Instagram Overview] Follower history unavailable:",
+          err instanceof Error ? err.message : err
+        );
+        return { followers: null as number | null, followerHistory: [] as FollowerHistoryPoint[] };
+      }
+    })();
+    const insightsTimeout = new Promise<null>((resolve) => {
+      setTimeout(() => resolve(null), 8000);
+    });
+    const insightsOrTimeout = await Promise.race([insightsPromise, insightsTimeout]);
+    const insights = insightsOrTimeout ?? media.map(() => null);
 
     const posts: OverviewPost[] = media.map((m, i) => {
       const ins = insights[i];
@@ -216,29 +244,7 @@ export async function GET(request: NextRequest) {
       }
     );
 
-    const accounts = await prisma.instagramAccount.findMany({
-      where: linkedAccountWhere(workspaceId),
-      orderBy: { connectedAt: "desc" },
-      select: { id: true, username: true },
-    });
-
-    // Followers is a point-in-time figure and deliberately not part of
-    // `totals`, which sums over the selected posts. A failure here must not
-    // take down the rest of the overview.
-    let followers: number | null = null;
-    let followerHistory: FollowerHistoryPoint[] = [];
-    try {
-      followers = await ensureFollowerHistory(
-        { id: account.id, instagramId: account.instagramId },
-        accessToken
-      );
-      followerHistory = await getFollowerHistory(account.id);
-    } catch (err) {
-      console.warn(
-        "[Instagram Overview] Follower history unavailable:",
-        err instanceof Error ? err.message : err
-      );
-    }
+    const { followers, followerHistory } = await followersPromise;
 
     const data: OverviewResponse = {
       account: { id: account.id, username: account.username },

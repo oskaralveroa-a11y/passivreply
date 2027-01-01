@@ -10,6 +10,7 @@ import {
   normalizeTopKeywords,
 } from "@/lib/tracking/analytics";
 import { buildTrackedUrl } from "@/lib/tracking/message";
+import { destinationFromCampaign, ensureTrackedLinksForAutomation } from "@/lib/tracking/ensure-links";
 import { TRACKED_LINK_ORDER } from "@/lib/tracking/link-order";
 import {
   buildInitialCampaignLinks,
@@ -70,7 +71,7 @@ const createAutomationSchema = z
     secondaryButtonLabel: z.string().max(20).optional().nullable(),
     isActive: z.boolean().optional().default(true),
     wholeWordMatch: z.boolean().optional().default(true),
-    matchMode: z.enum(["EXACT", "WHOLE_WORD", "CONTAINS"]).optional(),
+    matchMode: z.enum(["EXACT", "WHOLE_WORD", "CONTAINS"]).optional().default("WHOLE_WORD"),
     cooldownMinutes: z.number().int().min(0).max(10080).optional().default(0),
     testMode: z.boolean().optional().default(false),
   })
@@ -250,6 +251,21 @@ export async function GET(request: NextRequest) {
   >();
 
   for (const automation of automationsWithReports) {
+    if (automation.trackedLinks.length === 0) {
+      const ensured = await ensureTrackedLinksForAutomation({
+        workspaceId,
+        automationId: automation.id,
+        dmMessage: automation.dmMessage,
+        existing: [],
+      });
+      automation.trackedLinks = ensured.map((link) => ({
+        id: link.slug,
+        slug: link.slug,
+        label: null,
+        destinationUrl: link.destinationUrl,
+        _count: { clicks: 0 },
+      }));
+    }
     analytics.set(automation.id, {
       sent: 0,
       skipped: 0,
@@ -311,7 +327,9 @@ export async function GET(request: NextRequest) {
           : null,
         analytics: {
           ...item,
-          ctr: calculateCtr(item.clicks, item.sent),
+          trackingAvailable: automation.trackedLinks.length > 0,
+          ctr: automation.trackedLinks.length > 0 ? calculateCtr(item.clicks, item.sent) : null,
+          clicks: automation.trackedLinks.length > 0 ? item.clicks : null,
         },
       };
     }),
@@ -381,7 +399,10 @@ export async function POST(request: NextRequest) {
 
   const linkCreates = buildInitialCampaignLinks({
     workspaceId,
-    primaryUrl: parsed.data.trackedDestinationUrl,
+    primaryUrl: destinationFromCampaign({
+      trackedDestinationUrl: parsed.data.trackedDestinationUrl,
+      dmMessage: parsed.data.dmMessage,
+    }),
     secondaryUrl: parsed.data.secondaryDestinationUrl,
     secondaryLabel: parsed.data.secondaryButtonLabel,
   });
@@ -449,8 +470,8 @@ export async function POST(request: NextRequest) {
         ? publicReplyList[0] ?? parsed.data.publicReplyMessage ?? null
         : null,
       isActive: parsed.data.isActive,
-      wholeWordMatch: parsed.data.wholeWordMatch,
-      matchMode: parsed.data.matchMode,
+      wholeWordMatch: parsed.data.matchMode ? parsed.data.matchMode !== "CONTAINS" : parsed.data.wholeWordMatch,
+      matchMode: parsed.data.matchMode ?? "WHOLE_WORD",
       cooldownMinutes: parsed.data.cooldownMinutes,
       testMode: parsed.data.testMode,
       workspaceId,
@@ -598,10 +619,19 @@ export async function PATCH(request: NextRequest) {
       data: automationData,
     });
 
+    const messageForLink = automationData.dmMessage ?? existing.dmMessage;
+    const primaryUrl =
+      trackedDestinationUrl === undefined
+        ? undefined
+        : destinationFromCampaign({
+            trackedDestinationUrl,
+            dmMessage: messageForLink,
+          });
+
     await syncCampaignLinks(tx, {
       workspaceId,
       automationId,
-      primaryUrl: trackedDestinationUrl,
+      primaryUrl,
       secondaryUrl: secondaryDestinationUrl,
       secondaryLabel: secondaryButtonLabel,
     });

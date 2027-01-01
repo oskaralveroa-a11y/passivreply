@@ -7,7 +7,9 @@ export default function SimulationBanner() {
   if (!enabled && !lockedByEnv) return null;
   return (
     <p className="rounded border border-[#D4AF37] bg-[#1A1A1A] px-4 py-3 text-sm font-medium text-[#D4AF37]">
-      Simulationsmodus aktiv – es werden keine echten DMs verschickt
+      {enabled
+        ? "Simulationsmodus aktiv – es werden keine echten DMs verschickt"
+        : "LIVE ist eingeschaltet, aber die globale Sperre blockiert den Versand zusätzlich."}
     </p>
   );
 }

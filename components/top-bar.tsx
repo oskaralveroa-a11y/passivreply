@@ -7,23 +7,37 @@
  */
 
 import { SimulationToggle } from "@/components/simulation-toggle";
-import type { StaticMessageKey } from "@/lib/i18n";
 import { useI18n } from "@/lib/i18n/provider";
 import { usePathname } from "next/navigation";
 
-const pageTitles: Record<string, StaticMessageKey> = {
-  "/dashboard": "Dashboard",
-  "/overview": "Overview",
-  "/inbox": "Inbox",
-  "/campaigns/import": "Import campaigns",
-  "/campaigns": "Campaigns",
-  "/campaigns/new": "New Campaign",
-  "/automations": "Campaigns",
-  "/automations/new": "New Campaign",
-  "/logs": "DM Logs",
-  "/settings": "Settings",
-  "/diagnostics": "Diagnostics",
+const pageTitles: Record<string, string> = {
+  "/dashboard": "Übersicht",
+  "/overview": "Überblick",
+  "/inbox": "Postfach",
+  "/campaigns/import": "Kampagnen importieren",
+  "/campaigns": "Kampagnen",
+  "/campaigns/new": "Neue Kampagne",
+  "/automations": "Kampagnen",
+  "/automations/new": "Neue Kampagne",
+  "/logs": "Nachrichtenprotokoll",
+  "/contacts": "Kontakte",
+  "/settings": "Einstellungen",
+  "/diagnostics": "Diagnose",
+  "/onboarding": "Einrichtung",
+  "/help": "Hilfe",
+  "/integrations": "API und MCP",
+  "/admin": "Administration",
+  "/admin/usage": "Nutzung",
+  "/admin/users": "Benutzer",
 };
+
+function titleForPath(pathname: string): string {
+  if (pageTitles[pathname]) return pageTitles[pathname];
+  if (pathname.endsWith("/edit") && pathname.startsWith("/campaigns/")) return "Kampagne bearbeiten";
+  if (pathname.startsWith("/campaigns/")) return "Kampagnendetails";
+  if (pathname.startsWith("/admin/")) return "Administration";
+  return "PassivReply";
+}
 
 interface TopBarProps {
   onMenuClick: () => void;
@@ -38,17 +52,11 @@ export default function TopBar({
 }: TopBarProps) {
   const { t } = useI18n();
   const pathname = usePathname();
-  const title: StaticMessageKey = pageTitles[pathname] ?? (
-    pathname.endsWith("/edit") ? "Edit campaign"
-      : pathname.startsWith("/campaigns/") ? "Campaign details" : "Dashboard"
-  );
+  const title = titleForPath(pathname);
 
   return (
     <header
       className="sticky top-0 z-30 flex items-center justify-between gap-3 px-4 lg:px-8 border-b border-border bg-background"
-      // Installed to the home screen the app starts at the very top of the
-      // display, so without this the title sits under the clock and battery.
-      // The inset is 0 in a browser tab and on desktop.
       style={{
         height: "calc(4rem + env(safe-area-inset-top))",
         paddingTop: "env(safe-area-inset-top)",
@@ -62,7 +70,7 @@ export default function TopBar({
         >
           {t("Menu")}
         </button>
-        <h1 className="truncate text-base font-semibold sm:text-lg">{t(title)}</h1>
+        <h1 className="text-sm font-semibold leading-tight sm:text-lg">{title}</h1>
       </div>
 
       <div className="flex min-w-0 shrink-0 items-center gap-2">

@@ -18,6 +18,10 @@ import { loadSendBlock, resolveMatchMode, type SendBlockReason } from "@/lib/sen
 import { matchKeywords } from "@/lib/utils/keyword-matcher";
 import { renderMessageWithTracking } from "@/lib/tracking/message";
 import { TRACKED_LINK_ORDER } from "@/lib/tracking/link-order";
+import { ensureTrackedLinksForAutomation } from "@/lib/tracking/ensure-links";
+import { hashRecipientId } from "@/lib/tracking/server";
+import { rememberContact } from "@/lib/contacts/sync";
+import { reserveWorkspaceDMSend } from "@/lib/billing/usage";
 import {
   followGatePreviewNote,
   followPromptCopy,
@@ -282,6 +286,31 @@ async function deliverOne(input: {
     matchedKeyword: input.match.matchedKeyword,
   });
   if (!claimed) return;
+  await continueClaimedDelivery(claimed.id, input);
+}
+
+async function continueClaimedDelivery(
+  logId: string,
+  input: {
+    automation: AutomationRow;
+    match: { matchedKeyword: string | null };
+    commentId: string;
+    commentText: string;
+    commenterId: string;
+    commenterName?: string;
+    commentedAt?: string;
+    kind: "comment" | "message";
+    mediaId?: string;
+  }
+) {
+  const { automation } = input;
+  const claimed = { id: logId };
+
+  await rememberContact({
+    workspaceId: automation.workspaceId,
+    instagramUserId: input.commenterId,
+    displayName: input.commenterName,
+  });
 
   const block = await loadSendBlock(prisma as never, {
     workspaceId: automation.workspaceId,
@@ -307,17 +336,26 @@ async function deliverOne(input: {
     return;
   }
 
+  const trackedLinks = await ensureTrackedLinksForAutomation({
+    workspaceId: automation.workspaceId,
+    automationId: automation.id,
+    dmMessage: automation.dmMessage,
+    existing: automation.trackedLinks,
+  });
+  const recipientToken = hashRecipientId(input.commenterId);
   const dmText = renderMessageWithTracking({
     message: automation.dmMessage.trim(),
     commenterName: input.commenterName,
-    trackedLinks: automation.trackedLinks,
+    trackedLinks,
+    recipientToken,
   });
   const rawReply = input.kind === "comment" ? publicReplyText(automation) : null;
   const reply = rawReply
     ? renderMessageWithTracking({
         message: rawReply,
         commenterName: input.commenterName,
-        trackedLinks: automation.trackedLinks,
+        trackedLinks,
+        recipientToken,
       })
     : null;
   if (!dmText) {
@@ -400,6 +438,14 @@ async function deliverOne(input: {
       where: { id: claimed.id },
       data: { status: "SENT", dmSentAt: new Date(), errorMessage: null },
     });
+    try {
+      await reserveWorkspaceDMSend(automation.workspaceId);
+    } catch (error) {
+      console.warn(
+        "[usage] Verbrauch konnte nicht gezählt werden:",
+        error instanceof Error ? error.message : "unbekannt"
+      );
+    }
   } catch (error) {
     await prisma.dmLog.update({
       where: { id: claimed.id },
@@ -819,4 +865,60 @@ export async function deliverFollowCheckInline(input: {
     }
   }
   await deliverGiftOnce({ automation, context, userId: input.userId, commenterName });
+}
+
+/**
+ * Retry one FAILED log. Reuses the existing row so (automationId, commentId)
+ * stays unique. Never called automatically.
+ */
+export async function retryFailedInline(input: {
+  logId: string;
+  workspaceId: string;
+}): Promise<{ ok: true; status: string } | { ok: false; error: string; status: number }> {
+  const log = await prisma.dmLog.findFirst({
+    where: { id: input.logId, workspaceId: input.workspaceId },
+    include: {
+      automation: {
+        include: {
+          workspace: { select: { simulationMode: true } },
+          instagramAccount: true,
+          trackedLinks: { select: { slug: true, destinationUrl: true }, orderBy: TRACKED_LINK_ORDER },
+        },
+      },
+    },
+  });
+  if (!log) return { ok: false, error: "Eintrag nicht gefunden", status: 404 };
+  if (log.status !== "FAILED") {
+    return { ok: false, error: "Nur fehlgeschlagene Sendungen können wiederholt werden", status: 409 };
+  }
+  if (!isLinkedZernioAccount(log.automation.instagramAccount)) {
+    return { ok: false, error: "Instagram-Konto ist nicht verknüpft", status: 400 };
+  }
+
+  const claimed = await prisma.dmLog.updateMany({
+    where: { id: log.id, workspaceId: input.workspaceId, status: "FAILED" },
+    data: { status: "PENDING", attempts: { increment: 1 }, errorMessage: null },
+  });
+  if (claimed.count !== 1) {
+    return { ok: false, error: "Wiederholung läuft bereits", status: 409 };
+  }
+
+  const kind = log.commentId.startsWith("dm:") ? "message" : "comment";
+  await continueClaimedDelivery(log.id, {
+    automation: log.automation as AutomationRow,
+    match: { matchedKeyword: log.matchedKeyword },
+    commentId: log.commentId,
+    commentText: log.commentText,
+    commenterId: log.commenterId,
+    commenterName: log.commenterName ?? undefined,
+    commentedAt: log.createdAt.toISOString(),
+    kind,
+    mediaId: log.automation.postId ?? undefined,
+  });
+
+  const updated = await prisma.dmLog.findUnique({
+    where: { id: log.id },
+    select: { status: true },
+  });
+  return { ok: true, status: updated?.status ?? "PENDING" };
 }

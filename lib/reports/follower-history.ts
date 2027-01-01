@@ -188,6 +188,12 @@ export async function ensureFollowerHistory(
   accessToken: InstagramContext
 ): Promise<number | null> {
   if (accessToken.provider === "ZERNIO") {
+    const today = toUtcDay(new Date());
+    const existingToday = await prisma.followerSnapshot.findUnique({
+      where: { instagramAccountId_date: { instagramAccountId: account.id, date: today } },
+      select: { followersCount: true },
+    });
+    if (existingToday) return existingToday.followersCount;
     await backfillFollowerHistory({
       instagramAccountId: account.id,
       accessToken: accessToken,

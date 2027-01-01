@@ -19,7 +19,8 @@ export async function GET(request: NextRequest) {
   const cutoffDate = new Date();
   cutoffDate.setDate(cutoffDate.getDate() + DAYS_BEFORE_EXPIRY);
   const now = new Date();
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const { zurichMonthStart } = await import("@/lib/billing/month");
+  const monthStart = zurichMonthStart(now);
 
   const usageReset = await prisma.workspace.updateMany({
     where: { usagePeriodStart: { lt: monthStart } },

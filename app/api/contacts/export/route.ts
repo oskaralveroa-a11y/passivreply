@@ -5,6 +5,7 @@ import {
   getCurrentWorkspaceContext,
 } from "@/lib/workspace-access";
 import { toCsv } from "@/lib/utils/csv";
+import { listContactsWithActivity } from "@/lib/contacts/sync";
 
 export const runtime = "nodejs";
 
@@ -34,21 +35,32 @@ export async function GET() {
     return NextResponse.json({ success: false, error: "Export rate limit" }, { status: 429 });
   }
 
-  const contacts = await prisma.contact.findMany({
+  const contacts = await listContactsWithActivity(context.workspaceId);
+  const stored = await prisma.contact.findMany({
     where: { workspaceId: context.workspaceId },
-    orderBy: { lastSeenAt: "desc" },
+    select: {
+      instagramUserId: true,
+      blockedAt: true,
+      firstSeenAt: true,
+    },
   });
+  const storedById = new Map(stored.map((row) => [row.instagramUserId, row]));
 
   const csv = toCsv(
-    ["instagram_user_id", "display_name", "opted_out_at", "blocked_at", "first_seen_at", "last_seen_at"],
-    contacts.map((contact) => [
-      contact.instagramUserId,
-      contact.displayName ?? "",
-      contact.optedOutAt?.toISOString() ?? "",
-      contact.blockedAt?.toISOString() ?? "",
-      contact.firstSeenAt.toISOString(),
-      contact.lastSeenAt.toISOString(),
-    ])
+    ["instagram_user_id", "display_name", "campaign", "tag", "opted_out_at", "blocked_at", "first_seen_at", "last_seen_at"],
+    contacts.map((contact) => {
+      const extra = storedById.get(contact.instagramUserId);
+      return [
+        contact.instagramUserId,
+        contact.displayName ?? "",
+        contact.campaign ?? "",
+        contact.tag ?? "",
+        contact.optedOutAt?.toISOString() ?? "",
+        extra?.blockedAt?.toISOString() ?? "",
+        extra?.firstSeenAt.toISOString() ?? "",
+        contact.lastSeenAt.toISOString(),
+      ];
+    })
   );
 
   await prisma.auditLog.create({

@@ -15,7 +15,7 @@ const SETUP_DOCS_URL = `${GITHUB_URL}/blob/main/docs/setup.md`;
 export async function generateMetadata() {
   const { t } = await getI18n();
   return {
-    title: t("Login - OpenReply"),
+    title: "Anmelden — PassivReply",
     description: t("Sign in to manage Instagram comment-to-DM campaigns."),
   };
 }
@@ -34,7 +34,7 @@ export default async function LoginPage({
     return (
       <div className={`${siteClass} auth`}>
         <Link href="/" className="auth-back body-5">
-          <CaretLeftIcon /> Back to home
+          <CaretLeftIcon /> Zurück zur Startseite
         </Link>
         <div className="auth-card">
           <div>
@@ -84,7 +84,7 @@ export default async function LoginPage({
   return (
     <div className={`${siteClass} auth`}>
       <Link href="/" className="auth-back body-5">
-        <CaretLeftIcon /> Back to home
+        <CaretLeftIcon /> Zurück zur Startseite
       </Link>
       <div style={{ width: "100%", maxWidth: 416 }}>
         <DemoNotice variant="panel" />
@@ -97,7 +97,7 @@ export default async function LoginPage({
                 ) : (
                   <>
                     <LogoMark className="wordmark-mark" />
-                    <span>OpenReply</span>
+                    <span>PassivReply</span>
                   </>
                 )}
               </h1>

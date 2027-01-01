@@ -57,8 +57,9 @@ interface Campaign {
     sent: number;
     skipped: number;
     failed: number;
-    clicks: number;
-    ctr: number;
+    clicks: number | null;
+    ctr: number | null;
+    trackingAvailable?: boolean;
     topKeywords: { keyword: string; count: number }[];
   };
 }
@@ -299,13 +300,13 @@ export default function CampaignsPage() {
           )}
           <Link
             href="/campaigns/import"
-            className="flex-1 rounded border border-border px-4 py-2 text-center text-sm font-medium text-muted hover:text-foreground sm:flex-none"
+            className="shrink-0 whitespace-nowrap rounded border border-border px-4 py-2 text-center text-sm font-medium text-muted hover:text-foreground"
           >
             {t("Import")}
           </Link>
           <Link
             href="/campaigns/new"
-            className="flex-1 rounded bg-accent px-4 py-2 text-center text-sm font-medium text-white hover:bg-accent-hover sm:flex-none"
+            className="shrink-0 whitespace-nowrap rounded bg-accent px-4 py-2 text-center text-sm font-medium text-white hover:bg-accent-hover"
           >
             {t("New Campaign")}
           </Link>
@@ -318,7 +319,7 @@ export default function CampaignsPage() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder={t("Search campaigns by name, keyword, or message…")}
+            placeholder="Kampagnen suchen…"
             className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-zinc-500 focus:border-accent/40 focus:outline-none"
           />
           <div className="inline-flex shrink-0 rounded-lg bg-surface p-1">
@@ -478,7 +479,9 @@ export default function CampaignsPage() {
                   </span>
                   <span>·</span>
                   <span className="font-medium text-foreground">
-                    {auto.analytics.ctr}{t("% CTR")}
+                    {auto.analytics.trackingAvailable === false || auto.analytics.ctr == null
+                      ? "CTR nicht verfügbar"
+                      : `${auto.analytics.ctr}${t("% CTR")}`}
                   </span>
                   <span>·</span>
                   <span>{auto.analytics.sent} {t("sent")}</span>

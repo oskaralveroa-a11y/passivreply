@@ -51,6 +51,9 @@ export default function LogsPage() {
   const [accounts, setAccounts] = useState<AccountOption[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState("all");
   const [page, setPage] = useState(1);
+  const [retryId, setRetryId] = useState<string | null>(null);
+  const [retryBusy, setRetryBusy] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
 
   const fetchLogs = useCallback(async () => {
     try {
@@ -101,6 +104,30 @@ export default function LogsPage() {
     setPage(1);
   }
 
+  async function confirmRetry() {
+    if (!retryId) return;
+    setRetryBusy(true);
+    setRetryError(null);
+    try {
+      const response = await fetch("/api/logs/retry", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: retryId, confirm: true }),
+      });
+      const payload = await response.json();
+      if (!payload.success) {
+        setRetryError(payload.error ?? "Wiederholung fehlgeschlagen");
+        return;
+      }
+      setRetryId(null);
+      await fetchLogs();
+    } catch {
+      setRetryError("Wiederholung fehlgeschlagen");
+    } finally {
+      setRetryBusy(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Filters */}
@@ -132,12 +159,64 @@ export default function LogsPage() {
         )}
       </div>
 
+      {retryId && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 px-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="retry-title" className="w-full max-w-md space-y-4 rounded border border-[#D4AF37] bg-[#1A1A1A] p-5 text-white">
+            <h2 id="retry-title" className="text-base font-semibold">Erneut senden?</h2>
+            <p className="text-sm">
+              Die fehlgeschlagene Nachricht wird einmal wiederholt. Simulation, Not-Aus und Follow-Prüfung gelten weiter. Es wird nichts automatisch gesendet.
+            </p>
+            {retryError && <p className="text-sm text-error">{retryError}</p>}
+            <div className="flex gap-2">
+              <button
+                type="button"
+                disabled={retryBusy}
+                onClick={() => void confirmRetry()}
+                className="bg-[#D4AF37] px-3 py-2 text-sm font-semibold text-[#1A1A1A] disabled:opacity-60"
+              >
+                Erneut senden
+              </button>
+              <button type="button" onClick={() => setRetryId(null)} className="border border-white/30 px-3 py-2 text-sm">
+                Abbrechen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile cards: the table does not fit a 375px screen. */}
+      <div className="space-y-3 md:hidden">
+        {loading && <p className="text-sm text-muted">{t("Loading…")}</p>}
+        {!loading && logs.length === 0 && <p className="text-sm text-muted">{t("No logs found")}</p>}
+        {!loading && logs.map((log) => (
+          <article key={log.id} className="panel space-y-2 rounded p-4">
+            <div className="flex items-start justify-between gap-3">
+              <p className="font-medium">@{log.commenterName ?? log.commenterId.slice(0, 8)}</p>
+              <StatusBadge status={log.status} />
+            </div>
+            <p className="break-words text-sm text-muted">{log.commentText}</p>
+            <p className="text-xs text-muted">{log.automation.name} · @{log.instagramAccount.username}</p>
+            {log.errorMessage && <p className="break-words text-xs text-muted">{log.errorMessage}</p>}
+            <p className="text-xs text-muted">
+              {new Date(log.createdAt).toLocaleString(locale, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+            </p>
+            {log.status === "FAILED" && (
+              <button
+                type="button"
+                onClick={() => { setRetryError(null); setRetryId(log.id); }}
+                className="rounded border border-[#D4AF37] px-3 py-2 text-sm text-[#D4AF37]"
+              >
+                Erneut senden
+              </button>
+            )}
+          </article>
+        ))}
+      </div>
+
       {/* Table */}
-      <div className="panel rounded overflow-hidden">
-        {/* Six columns don't fit a phone; the table keeps its width and scrolls
-            horizontally inside the panel rather than crushing every cell. */}
+      <div className="panel hidden rounded overflow-hidden md:block">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-sm">
+          <table className="w-full min-w-[860px] text-sm">
             <thead>
               <tr className="border-b border-border text-left">
                 <th className="px-4 py-4 text-xs font-semibold text-muted uppercase tracking-wider sm:px-6">{t("Commenter")}</th>
@@ -196,6 +275,15 @@ export default function LogsPage() {
                         <span className="mt-1 block max-w-xs whitespace-pre-wrap text-xs text-muted">
                           {log.errorMessage}
                         </span>
+                      )}
+                      {log.status === "FAILED" && (
+                        <button
+                          type="button"
+                          onClick={() => { setRetryError(null); setRetryId(log.id); }}
+                          className="mt-2 inline-block whitespace-nowrap rounded border border-[#D4AF37] px-3 py-1.5 text-xs text-[#D4AF37]"
+                        >
+                          Erneut senden
+                        </button>
                       )}
                     </td>
                     <td className="px-4 py-4 text-muted whitespace-nowrap sm:px-6">

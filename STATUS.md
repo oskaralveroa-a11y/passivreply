@@ -129,6 +129,15 @@ Der Google-Redirect ist geprüft. Der Klick im Consent-Screen ist noch offen, de
 - Blocker: ein Live-Kommentar mit Follow-Gate ist nicht gesendet. `ZERNIO_DRY_RUN` und der Simulationsmodus bleiben, bis Oskar einen Test freigibt.
 - Nächste Aktion: nichts nach Production deployen. Nach der Freigabe einen Kommentar mit `requireFollow` prüfen: ohne Follow die Aufforderung, nach dem Tap genau eine Nachricht.
 
+### Profi-Test 31.12.2026 — IN ARBEIT
+
+- Commit: Branch `cursor/profi-test-fixes-d389`. Fünf Punkte: Live-Schalter, Kontakte, Keyword-Vorschau und Wiederholen, Klick-Tracking und Verbrauch, Branding und Handy-Layout.
+- Tests: lokal mit Postgres und Redis, 559 bestanden. Typecheck und Lint grün.
+- Fehler: keine in diesem Lauf.
+- Kosten: 0. Keine echte DM. Production nicht deployt.
+- Blocker: Migration `20270101140000_backfill_contacts_from_dmlog` erst nach Freigabe auf Production anwenden. Bestehende Kampagnen behalten EXACT. `simulationMode` unverändert.
+- Nächste Aktion: PR prüfen. Nicht mergen und nicht nach Production deployen ohne Freigabe von Oskar.
+
 ## Wiederaufnahme
 
 Zernio-Modus ist auf Preview und Development aktiv. Das Follow-Gate läuft im Inline-Modus mit, siehe den Abschnitt darüber. @passivstrategie ist in Zernio verbunden (Konto `6b18319e8da0c3ea31e09551`). Webhook noch eintragen: `https://passivreply-git-cursor-passivre-66b298-oskars-projects-9732db4b.vercel.app/api/zernio/webhook` für `comment.received`, `message.received`, `message.read`. Hobby-Cron des Pollers: täglich 08:15 UTC. Die Pipeline läuft ohne Worker inline. Die freigegebene Test-DM von 18:25 ist durch. `ZERNIO_DRY_RUN=true` und der Workspace-Simulationsmodus sind wieder an. Echte DMs erst nach neuer Freigabe. Nichts nach Production deployen und nichts mergen ohne Freigabe.

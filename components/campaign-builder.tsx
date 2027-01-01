@@ -26,6 +26,7 @@ import {
 } from "@/lib/import-queue";
 import { REPLY_TEMPLATES, replyTemplate } from "@/lib/campaigns/reply-templates";
 import { FIELD_SUGGESTIONS } from "@/lib/campaigns/field-suggestions";
+import { previewCommentMatch } from "@/lib/keywords/preview";
 import SuggestionSelect from "@/components/suggestion-select";
 
 type TriggerScope = "specific" | "any" | "next";
@@ -167,6 +168,7 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
   const [matchMode, setMatchMode] = useState<MatchMode>("specific");
   const [keywordText, setKeywordText] = useState("");
   const [keywordRule, setKeywordRule] = useState<"EXACT" | "WHOLE_WORD" | "CONTAINS">("WHOLE_WORD");
+  const [previewComment, setPreviewComment] = useState("");
   const [cooldownMinutes, setCooldownMinutes] = useState(0);
   const [testMode, setTestMode] = useState(false);
   const [dmTriggerEnabled, setDmTriggerEnabled] = useState(false);
@@ -208,6 +210,13 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
         .filter(Boolean),
     [keywordText]
   );
+  const previewResult = previewCommentMatch({
+    text: previewComment,
+    keywords,
+    matchAnyWord: matchMode === "any",
+    matchMode: keywordRule,
+    wholeWordMatch: keywordRule !== "CONTAINS",
+  });
 
   // Fetch the connected account's real avatar for the preview (cache-first so
   // it shows instantly on a return visit instead of a blank circle).
@@ -783,10 +792,29 @@ export default function CampaignBuilder({ mode, campaignId }: CampaignBuilderPro
                 <Toggle on={testMode} onToggle={() => setTestMode(!testMode)} />
               </div>
               {keywordRule === "CONTAINS" && (
-                <p className="text-xs text-muted">
-                  {t("Also fires when a keyword is part of a longer word, e.g. “link” in “links”.")}
+                <p className="rounded border border-[#D4AF37] bg-[#D4AF37]/10 px-3 py-2 text-xs text-[#D4AF37]">
+                  Warnung: «enthält» löst auch aus, wenn das Wort in einem längeren Wort steckt. «PLAN» trifft dann «Plan B» und «Bauplan». Für neue Kampagnen ist «ganzes Wort» der Standard.
                 </p>
               )}
+              <div className="space-y-1 rounded-lg border border-border p-3">
+                <label className="block text-sm text-foreground" htmlFor="keyword-preview">
+                  Vorschau: Dieser Kommentar würde auslösen
+                </label>
+                <input
+                  id="keyword-preview"
+                  value={previewComment}
+                  onChange={(event) => setPreviewComment(event.target.value)}
+                  placeholder="z. B. Plan B"
+                  className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm text-foreground placeholder:text-zinc-500 focus:border-accent/40 focus:outline-none"
+                />
+                <p className="text-xs text-muted">
+                  {previewComment.trim()
+                    ? previewResult.matched
+                      ? `Ja, dieser Kommentar würde auslösen${previewResult.matchedKeyword ? ` (${previewResult.matchedKeyword})` : ""}.`
+                      : "Nein, dieser Kommentar würde nicht auslösen."
+                    : "Kommentar eintippen, um die aktuelle Regel zu prüfen."}
+                </p>
+              </div>
             </div>
           )}
           <Radio

@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUserId, getCurrentWorkspaceId } from "@/lib/auth";
 import { linkedAccountWhere } from "@/lib/instagram-accounts";
 import { prisma } from "@/lib/db/client";
+import { zurichDayStart, zurichMonthStart } from "@/lib/billing/month";
+import { backfillContactsFromDmLogs } from "@/lib/contacts/sync";
+import { ensureWorkspaceTrackedLinks } from "@/lib/tracking/ensure-links";
 import {
   calculateCtr,
   CLICK_ROW_SELECT,
@@ -22,12 +25,14 @@ export async function GET(request: NextRequest) {
   const userId = await getCurrentUserId();
 
   const now = new Date();
-  const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const todayStart = zurichDayStart(now);
   const weekStart = new Date(todayStart);
   weekStart.setDate(weekStart.getDate() - 7);
   const chartStart = new Date(todayStart);
   chartStart.setDate(chartStart.getDate() - 6);
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthStart = zurichMonthStart(now);
+  await backfillContactsFromDmLogs(workspaceId);
+  await ensureWorkspaceTrackedLinks(workspaceId);
   const requestedInstagramAccountId =
     request.nextUrl.searchParams.get("instagramAccountId");
   const selectedAccountId =
@@ -54,7 +59,7 @@ export async function GET(request: NextRequest) {
     topKeywordRows,
     recentLogs,
     user,
-    contactRows,
+    contactsCount,
     sentTimes,
   ] = await Promise.all([
     prisma.workspace.findUnique({
@@ -153,12 +158,7 @@ export async function GET(request: NextRequest) {
           select: { name: true, email: true },
         })
       : Promise.resolve(null),
-    // Distinct people who have interacted, counted as "contacts".
-    prisma.dmLog.findMany({
-      where: { workspaceId, ...accountFilter },
-      distinct: ["commenterId"],
-      select: { commenterId: true },
-    }),
+    prisma.contact.count({ where: { workspaceId } }),
     prisma.dmLog.findMany({
       where: {
         workspaceId,
@@ -185,8 +185,10 @@ export async function GET(request: NextRequest) {
     });
   }
 
-  const clicksThisMonth = countUniqueClicks(clickRowsThisMonth);
-  const totalClicks = countUniqueClicks(allClickRows);
+  const trackedLinkCount = await prisma.trackedLink.count({ where: { workspaceId, ...accountFilter } });
+  const trackingAvailable = trackedLinkCount > 0;
+  const clicksThisMonth = trackingAvailable ? countUniqueClicks(clickRowsThisMonth) : null;
+  const totalClicks = trackingAvailable ? countUniqueClicks(allClickRows) : null;
 
   const monthlyStatusSummary = summarizeDmStatuses(
     dmStatusCountsThisMonth.map((row) => ({
@@ -210,8 +212,10 @@ export async function GET(request: NextRequest) {
     success: true,
     data: {
       userName: firstName,
-      contactsCount: contactRows.length,
-      workspace,
+      contactsCount,
+      workspace: workspace
+        ? { ...workspace, dmsSentThisPeriod: dmsSentMonth }
+        : workspace,
       instagramAccount,
       instagramAccounts,
       selectedInstagramAccountId: selectedAccountId,
@@ -225,7 +229,8 @@ export async function GET(request: NextRequest) {
       totalDMs,
       clicksThisMonth,
       totalClicks,
-      ctrThisMonth: calculateCtr(clicksThisMonth, dmsSentMonth),
+      trackingAvailable,
+      ctrThisMonth: trackingAvailable && clicksThisMonth != null ? calculateCtr(clicksThisMonth, dmsSentMonth) : null,
       topKeywords,
       dailyDMs,
       recentLogs,
