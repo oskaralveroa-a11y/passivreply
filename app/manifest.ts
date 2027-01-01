@@ -6,8 +6,8 @@ import type { MetadataRoute } from "next";
 // a phone practical.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "OpenReply",
-    short_name: "OpenReply",
+    name: "PassivReply",
+    short_name: "PassivReply",
     description: "Instagram comment-to-DM automation",
     start_url: "/overview",
     display: "standalone",

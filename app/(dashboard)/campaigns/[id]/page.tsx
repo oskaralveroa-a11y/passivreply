@@ -50,8 +50,9 @@ interface Campaign {
     sent: number;
     skipped: number;
     failed: number;
-    clicks: number;
-    ctr: number;
+    clicks: number | null;
+    ctr: number | null;
+    trackingAvailable?: boolean;
   };
 }
 
@@ -164,8 +165,8 @@ export default function CampaignDetailPage() {
 
   const metrics = [
     { label: t("Sends"), value: campaign.analytics.sent },
-    { label: t("Clicks"), value: campaign.analytics.clicks },
-    { label: t("CTR"), value: `${campaign.analytics.ctr}%` },
+    { label: t("Clicks"), value: campaign.analytics.trackingAvailable === false || campaign.analytics.clicks == null ? "nicht verfügbar" : campaign.analytics.clicks },
+    { label: t("CTR"), value: campaign.analytics.trackingAvailable === false || campaign.analytics.ctr == null ? "nicht verfügbar" : `${campaign.analytics.ctr}%` },
     { label: t("Failed"), value: campaign.analytics.failed },
   ];
 

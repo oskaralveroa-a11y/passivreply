@@ -85,7 +85,7 @@ export default async function HomePage() {
       <main id="inhalt">
         <section className="mx-auto max-w-6xl px-6 pb-20 pt-10 md:pt-20">
           <p className="text-sm uppercase tracking-[0.2em] text-[#D4AF37]">Für @passivstrategie</p>
-          <h1 className="mt-4 max-w-4xl text-5xl font-semibold leading-[1.05] md:text-7xl">
+          <h1 className="mt-4 max-w-4xl break-words text-3xl font-semibold leading-tight sm:text-5xl sm:leading-[1.05] md:text-7xl">
             Deine Kommentare. Deine Leads. Deine Automatisierung.
           </h1>
           <p className="mt-6 max-w-2xl text-lg text-zinc-200 md:text-2xl">

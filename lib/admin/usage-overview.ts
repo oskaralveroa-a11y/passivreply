@@ -1,5 +1,6 @@
 import type { DmStatus, PlatformRole, WorkspaceRole } from "@/app/generated/prisma/client";
 import { prisma } from "@/lib/db/client";
+import { backfillContactsFromDmLogs } from "@/lib/contacts/sync";
 
 export function usageSince(period: string | undefined, now = new Date()): Date | null {
   if (period === "7" || period === "30") {
@@ -53,6 +54,7 @@ export function workspaceRoleLabel(role: WorkspaceRole): string {
 }
 
 export async function loadUsageOverview(period: string | undefined) {
+  await backfillContactsFromDmLogs();
   const now = new Date();
   const since = usageSince(period, now);
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);

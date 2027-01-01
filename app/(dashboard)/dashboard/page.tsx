@@ -23,9 +23,10 @@ interface DashboardStats {
   dmsSkippedMonth: number;
   dmsFailedMonth: number;
   totalDMs: number;
-  clicksThisMonth: number;
-  totalClicks: number;
-  ctrThisMonth: number;
+  clicksThisMonth: number | null;
+  totalClicks: number | null;
+  ctrThisMonth: number | null;
+  trackingAvailable?: boolean;
   instagramAccounts: AccountOption[];
   selectedInstagramAccountId: string | null;
   topKeywords: { keyword: string; count: number }[];
@@ -123,8 +124,14 @@ export default function DashboardPage() {
         <StatCard label={t("DMs Sent")} value={stats?.dmsSentMonth ?? 0} />
         <StatCard label={t("Skipped")} value={stats?.dmsSkippedMonth ?? 0} />
         <StatCard label={t("Failed")} value={stats?.dmsFailedMonth ?? 0} />
-        <StatCard label={t("Clicks")} value={stats?.clicksThisMonth ?? 0} />
-        <StatCard label={t("CTR")} value={`${stats?.ctrThisMonth ?? 0}%`} />
+        <StatCard
+          label={t("Clicks")}
+          value={stats?.trackingAvailable === false || stats?.clicksThisMonth == null ? "nicht verfügbar" : stats.clicksThisMonth}
+        />
+        <StatCard
+          label={t("CTR")}
+          value={stats?.trackingAvailable === false || stats?.ctrThisMonth == null ? "nicht verfügbar" : `${stats.ctrThisMonth}%`}
+        />
       </div>
 
       {/* Chart + Recent Activity */}

@@ -41,6 +41,7 @@ describe("header simulation switch", () => {
     expect(html).toContain('role="switch"');
     expect(html).toContain('aria-checked="true"');
     expect(html).toContain('aria-label="Simulation aktiv"');
+    expect(html).toContain("Simulation");
     expect(html).toContain("bg-[#D4AF37]");
     expect(html).toContain("Simulationsmodus aktiv");
     expect(html.match(/role="switch"/g)).toHaveLength(1);
@@ -48,16 +49,17 @@ describe("header simulation switch", () => {
 
   it("shows a distinct live-sending state and no banner", () => {
     const html = view({ enabled: false, canManage: true });
-    expect(html).toContain('aria-checked="false"');
     expect(html).toContain('aria-label="Echter Versand aktiv"');
-    expect(html).toContain("bg-[#dc2626]");
+    expect(html).toContain("LIVE");
+    expect(html).toContain("bg-[#14532d]");
     expect(html).not.toContain("Simulationsmodus aktiv");
+    expect(html).not.toContain('aria-checked="false"');
   });
 
   it("lets members see the state without a switch", () => {
     const html = view({ enabled: true, canManage: false });
     expect(html).toContain('role="status"');
-    expect(html).toContain("Simulation aktiv");
+    expect(html).toContain("Simulation");
     expect(html).not.toContain('role="switch"');
   });
 

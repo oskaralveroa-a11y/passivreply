@@ -43,10 +43,10 @@ export default function SimulationControls() {
   return (
     <section className="panel rounded p-4 sm:p-6 space-y-4">
       <h2 className="text-base font-semibold">Simulationsmodus</h2>
-      <p className={`text-sm font-medium ${on ? "text-[#D4AF37]" : "text-white"}`}>
+      <p className={`text-sm font-medium ${on ? "text-[#D4AF37]" : "text-[#86efac]"}`}>
         {on
           ? "Simulation aktiv – es werden keine echten Nachrichten gesendet"
-          : "Echter Versand aktiv"}
+          : "LIVE – echter Versand ist eingeschaltet"}
       </p>
       <p className="text-sm text-muted">
         Jeder Workspace entscheidet das selbst. Solange die Simulation an ist, geht keine Nachricht an Instagram.
@@ -63,14 +63,14 @@ export default function SimulationControls() {
           onClick={requestChange}
           className="bg-[#D4AF37] px-4 py-2 text-sm font-semibold text-[#1A1A1A] disabled:opacity-60"
         >
-          {on ? "Echten Versand einschalten" : "Simulation einschalten"}
+          {on ? "Echten Versand einschalten" : "Simulation wieder einschalten"}
         </button>
       ) : (
         <p className="text-sm text-muted">
           Nur Inhaber und Admins können den Schalter ändern.{" "}
           {on
             ? "Simulation aktiv – es werden keine echten Nachrichten gesendet"
-            : "Echter Versand aktiv"}
+            : "LIVE – echter Versand ist eingeschaltet"}
           .
         </p>
       )}

@@ -413,14 +413,14 @@ export default function SettingsPage() {
         <div className="flex items-center justify-between gap-3 py-3">
           <div>
             <p className="text-sm font-medium text-foreground">
-              {t("DMs sent this month")}
+              Nachrichten in diesem Monat
             </p>
             <p className="text-xs text-muted mt-0.5">
               {t("Self-hosted — no plan limits.")}
             </p>
           </div>
           <span className="text-sm font-semibold text-foreground">
-            {data?.workspace.dmsSentThisPeriod ?? 0}
+            {data?.workspace.dmsSentThisPeriod ?? "nicht verfügbar"}
           </span>
         </div>
       </section>
